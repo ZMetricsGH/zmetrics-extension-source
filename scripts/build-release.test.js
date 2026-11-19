@@ -1,4 +1,5 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, rm, cp, mkdir, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -47,7 +48,7 @@ test("junction roots are canonicalized without allowing linked files or unsafe o
 });
 test("public build copies the entire approved payload without transformations or private inputs", async t => {
   const dir = await temporary(t), result = await buildRelease({ output: join(dir, "extension") });
-  assert.equal(result.version, "1.4.8"); assert.equal(result.files.length, 18);
+  assert.equal(result.version, "1.5.1"); assert.equal(result.files.length, 26);
   for (const file of RELEASE_FILES) assert.deepEqual(await readFile(join(result.directory, file)), await readFile(join(SOURCE_ROOT, file)));
   await assert.rejects(buildRelease({ output: result.directory }));
   await assert.rejects(buildRelease({ output: SOURCE_ROOT }));
@@ -87,4 +88,19 @@ test("two separate public-only source copies produce identical ZIPs and complete
   for (const [name, data] of entries) assert.deepEqual(data, await readFile(join(aRoot, name)));
   const changed = Buffer.from(bytes); changed[70] ^= 1;
   assert.throws(() => readZip(changed));
+});
+
+test("unused CoinGecko artwork keeps provenance in source without entering the application", async () => {
+  const file = "icons/coingecko-wordmark-white.png";
+  assert.ok(SOURCE_FILES.includes(file));
+  assert.ok(!RELEASE_FILES.includes(file));
+  const bytes = await readFile(join(SOURCE_ROOT, file));
+  assert.equal(bytes.readUInt32BE(16), 2000);
+  assert.equal(bytes.readUInt32BE(20), 405);
+  const sha = createHash("sha256").update(bytes).digest("hex");
+  assert.equal(sha, "5bbf2b8c24a754ef5b999269f54bdc4621ac2fe83b1952e380e74ff91b171128");
+  const notice = await readFile(join(SOURCE_ROOT, "THIRD_PARTY_NOTICES.md"), "utf8");
+  assert.ok(notice.includes(sha));
+  assert.match(notice, /not a ZMetrics-owned graphical asset/);
+  assert.match(notice, /brand.coingecko.com\/resources\/brand-kit/);
 });

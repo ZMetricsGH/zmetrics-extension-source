@@ -16,7 +16,7 @@ function queryKey(query) {
   return JSON.stringify([query.currency, query.ids]);
 }
 
-export function normalizeMarkets(markets, query, fetchedAt, requestOrder = fetchedAt) {
+export function normalizeMarkets(markets, query, fetchedAt, requestOrder = fetchedAt, startedAt = requestOrder) {
   if (!Array.isArray(markets)) throw new Error("Invalid market response");
   const finite = value => Number.isFinite(value) ? value : null;
   const rows = markets.filter(market => market && query.ids.includes(market.id));
@@ -24,6 +24,7 @@ export function normalizeMarkets(markets, query, fetchedAt, requestOrder = fetch
     currency: query.currency,
     requestedIds: [...query.ids],
     fetchedAt,
+    startedAt,
     requestOrder,
     markets: Object.fromEntries(rows.map(market => {
       const updatedAt = typeof market.last_updated === "string"
@@ -37,7 +38,9 @@ export function normalizeMarkets(markets, query, fetchedAt, requestOrder = fetch
         change24h: finite(market.price_change_percentage_24h_in_currency) ??
           finite(market.price_change_percentage_24h),
         volume24h: finite(market.total_volume),
-        updatedAt: Number.isFinite(updatedAt) ? Math.min(updatedAt, fetchedAt) : null
+        updatedAt: Number.isFinite(updatedAt) ? Math.min(updatedAt, fetchedAt) : null,
+        // Alerts must reject future timestamps instead of using the display clamp.
+        providerUpdatedAt: Number.isFinite(updatedAt) ? updatedAt : null
       }];
     }))
   };
@@ -67,8 +70,10 @@ export function createMarketDataService({
   const cache = new Map();
   const inFlight = new Map();
   let lastRequestOrder = 0;
+  let retryUntil = 0;
   return {
-    load(currency, ids, force = false) {
+    setRetryUntil(value) { if (Number.isFinite(value)) retryUntil = Math.max(retryUntil, value); },
+    load(currency, ids, force = false, shareCovering = false) {
       const query = createMarketQuery(currency, ids);
       if (!query.ids.length) return Promise.reject(new Error("No assets selected"));
       // Benchmark-only data travels in the same request/cache. The view's query
@@ -79,6 +84,11 @@ export function createMarketDataService({
       }
       const key = queryKey(query);
       if (inFlight.has(key)) return inFlight.get(key);
+      // A badge request can join an already-running broader popup request.
+      for (const [pendingKey, operation] of shareCovering ? inFlight : []) {
+        const [pendingCurrency, pendingIds] = JSON.parse(pendingKey);
+        if (pendingCurrency === query.currency && query.ids.every(id => pendingIds.includes(id))) return operation;
+      }
       // Below the 60s UI interval so a regular poll isn't skipped due to jitter.
       if (!force) {
         const shared = [...cache.values()].filter(snapshot => {
@@ -87,10 +97,12 @@ export function createMarketDataService({
         }).sort((a, b) => b.requestOrder - a.requestOrder)[0];
         if (shared) return Promise.resolve(shared);
       }
+      if (now() < retryUntil) return Promise.reject(Object.assign(new Error("Provider rate limit"), { status: 429, retryAt: retryUntil }));
       const operation = (async () => {
         // A logical ordering stamp, separate from freshness. Break ties for
         // requests starting in the same millisecond, including different ID sets.
-        const requestOrder = Math.max(now(), lastRequestOrder + 1);
+        const startedAt = now();
+        const requestOrder = Math.max(startedAt, lastRequestOrder + 1);
         lastRequestOrder = requestOrder;
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -100,8 +112,15 @@ export function createMarketDataService({
             price_change_percentage: "24h", per_page: "250"
           });
           const response = await fetchImpl(`${MARKETS_URL}?${params}`, { signal: controller.signal });
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          const snapshot = normalizeMarkets(await response.json(), query, now(), requestOrder);
+          if (!response.ok) {
+            if (response.status === 429) {
+              const header = response.headers?.get("Retry-After");
+              const delay = header && /^\d+(?:\.\d+)?$/.test(header) ? Number(header) * 1000 : Date.parse(header) - now();
+              retryUntil = Math.max(retryUntil, now() + Math.min(86400000, Math.max(30000, Number.isFinite(delay) ? delay : 300000)));
+            }
+            throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status, retryAt: retryUntil });
+          }
+          const snapshot = normalizeMarkets(await response.json(), query, now(), requestOrder, startedAt);
           cache.delete(key);
           cache.set(key, snapshot);
           if (cache.size > 8) cache.delete(cache.keys().next().value);

@@ -29,13 +29,17 @@ Data provided by [CoinGecko](https://www.coingecko.com/en/api/). Market data/API
 image URLs and third-party trademarks are not owned or relicensed by ZMetrics.
 No CoinGecko SDK or raw dataset is bundled. No endorsement is implied.
 
-The published 1.4.8 UI has no visible CoinGecko credit or bundled Terms/Privacy.
-Attribution and policy improvements prepared separately are not part of this
-historical payload. The owner reports direct provider approval for the current
-free service; attribution and user-terms obligations remain applicable. Review the [API terms](https://www.coingecko.com/en/api_terms),
-[attribution guidance](https://brand.coingecko.com/resources/attribution-guide) and
-the scope and limitations in docs/LICENSING.md. Software source rights do
-not establish provider data rights. No draft Terms/Privacy is included in this historical package.
+The 1.5.0 candidate places a small linked text credit in Options / About in both
+views, plus provider credit in native quote tooltips and bundled user terms. It
+does not display a provider footer next to prices. On October 18, 2026 the owner
+confirmed that CoinGecko expressly authorized this Options-only placement, in
+addition to the previously confirmed permission for the current free service.
+These are owner-reported provider permissions; correspondence is not bundled.
+First use requires local acceptance before market/search requests. Future
+commercial API rights are separate. Provider terms, attribution and data rights
+remain separate from software copyright. See
+https://www.coingecko.com/en/api_terms and
+https://brand.coingecko.com/resources/attribution-guide.
 
 ## Other assets and tools
 
@@ -49,3 +53,22 @@ private browser QA tools are external execution tools, not bundled libraries.
 If separately licensed code is later included, retain its actual license/notices;
 do not apply the project's reservation to someone else's granted rights.
 Website/backend/experimental tooling are outside this public source release.
+
+## Retained CoinGecko attribution artwork
+
+`icons/coingecko-wordmark-white.png` is the unmodified white CoinGecko wordmark
+from the official Brand Kit, archive `CG-GT Logos.zip`, member
+`CG-GT Logos/CG/CG-Wordmark@2x-2.png`. It is not a ZMetrics-owned graphical asset
+and is not covered by ZMetrics' original-code copyright notice or any general
+software license. CoinGecko retains its logo/trademark and other applicable rights.
+It is retained in this source copy for attribution provenance; the Options-only
+text-credit variant does not package or display it. It implies no
+sponsorship or endorsement. Reuse must respect the provider's applicable terms
+and brand guidelines; no separate general reuse license is asserted here.
+
+Source: https://brand.coingecko.com/resources/brand-kit
+Attribution: https://brand.coingecko.com/resources/attribution-guide
+Logotype: https://brand.coingecko.com/visual-identity/logo/logotype
+API terms: https://www.coingecko.com/en/api_terms
+
+Asset SHA-256: `5bbf2b8c24a754ef5b999269f54bdc4621ac2fe83b1952e380e74ff91b171128`

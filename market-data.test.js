@@ -29,7 +29,7 @@ test("normalization preserves signs, zeroes, quote-currency changes and provider
   }, null, {}, { id: "unrequested", current_price: 20 }], createMarketQuery("eur", ["bitcoin"]), Date.parse("2026-10-08T10:01:00Z"));
   assert.deepEqual(snapshot.markets.bitcoin, {
     id: "bitcoin", image: "https://assets.coingecko.com/bitcoin.png", price: 0, marketCap: 12, volume24h: 0, change24h: -2.3,
-    updatedAt: Date.parse("2026-10-08T10:00:00Z")
+    updatedAt: Date.parse("2026-10-08T10:00:00Z"), providerUpdatedAt: Date.parse("2026-10-08T10:00:00Z")
   });
   assert.deepEqual(Object.keys(snapshot.markets), ["bitcoin"]);
   assert.equal(snapshot.currency, "eur");
@@ -43,7 +43,7 @@ test("normalization never turns missing or nonfinite data into zero; handles inv
       price_change_percentage_24h_in_currency: NaN, price_change_percentage_24h: -3, last_updated: "bad" },
     { id: "b", last_updated: "2026-10-08T11:00:00Z" }
   ], query, 1000);
-  assert.deepEqual(snapshot.markets.a, { id: "a", image: null, price: null, marketCap: null, volume24h: null, change24h: -3, updatedAt: null });
+  assert.deepEqual(snapshot.markets.a, { id: "a", image: null, price: null, marketCap: null, volume24h: null, change24h: -3, updatedAt: null, providerUpdatedAt: null });
   assert.equal(snapshot.markets.b.updatedAt, 1000);
   assert.equal(snapshot.markets.b.change24h, null);
   assert.throws(() => normalizeMarkets({ error: "rate limit" }, query, 1000), /Invalid market response/);
@@ -96,7 +96,7 @@ test("HTTP, JSON and malformed-response failures do not poison cache or block su
   let mode = "ok", clock = 1000, calls = 0;
   const service = createMarketDataService({ now: () => clock, fetchImpl: async () => {
     calls++;
-    if (mode === "http") return { ok: false, status: 429 };
+    if (mode === "http") return { ok: false, status: 503 };
     if (mode === "json") return { ok: true, json: async () => { throw new Error("Invalid JSON"); } };
     return response(mode === "malformed" ? {} : [{ id: "bitcoin", current_price: calls }]);
   } });
@@ -271,4 +271,14 @@ test("simultaneous different queries have a strict order even when the clock has
   await first;
   assert.equal(view.snapshot.markets.bitcoin.price, 20);
   assert.equal((await service.load("usd", ["bitcoin"])).markets.bitcoin.price, 20);
+});
+
+test("a badge may opt into an in-flight covering popup query without changing ordinary query ordering", async () => {
+  const pending = deferred(); let calls = 0;
+  const service = createMarketDataService({fetchImpl: () => {calls++; return pending.promise;}});
+  const popup = service.load("usd", ["bitcoin", "ethereum"]);
+  const badge = service.load("usd", ["ethereum"], false, true);
+  assert.equal(calls, 1);
+  pending.resolve(response([{id:"bitcoin",current_price:80000},{id:"ethereum",current_price:2500}]));
+  assert.equal(await badge, await popup);
 });

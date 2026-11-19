@@ -3,7 +3,8 @@
 ## Supported versions
 
 The latest official stable release is the supported security baseline. This tree
-records published 1.4.8, verified against Google delivery on October 18, 2026. Check the Store listing
+prepares the unpublished 1.5.0 candidate. Published 1.4.8 remains the historical
+Store baseline until 1.5.0 is approved and delivered. Check the Store listing
 and release notes; older versions may require updating rather than a backport.
 
 ## Report privately

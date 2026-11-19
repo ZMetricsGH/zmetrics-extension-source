@@ -5,7 +5,7 @@ import { readZip } from "./zip.js";
 import { SOURCE_FILES } from "./release-files.js";
 const root = process.argv[2] ? resolve(process.argv[2]) : resolve(SOURCE_ROOT, "dist");
 const metadata = JSON.parse(await readFile(resolve(root, "release.json"), "utf8"));
-if (metadata.zip !== `zmetrics-${metadata.version}.zip`) throw new Error("Unexpected artifact name");
+if (metadata.zip !== `zmetrics-${metadata.version}-chrome-web-store.zip` || metadata.storeStatus !== "unpublished-candidate") throw new Error("Unexpected release candidate artifact");
 const bytes = await readFile(resolve(root, metadata.zip));
 if (sha256(bytes) !== metadata.zipSha256) throw new Error("ZIP hash mismatch");
 const entries = readZip(bytes);

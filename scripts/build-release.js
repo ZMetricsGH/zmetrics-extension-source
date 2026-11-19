@@ -50,9 +50,9 @@ export async function validateInputs(root) {
   const data = new Map();
   for (const file of RELEASE_FILES) data.set(file, await safeRead(root, file));
   const manifest = JSON.parse(data.get("manifest.json").toString("utf8"));
-  same(Object.keys(manifest).sort(), ["manifest_version", "name", "version", "description", "action", "background", "permissions", "host_permissions", "content_security_policy", "icons", "commands"].sort(), "manifest fields");
-  if (manifest.manifest_version !== 3 || !/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(manifest.version)) fail("Invalid manifest version");
-  same(manifest.permissions, ["storage"], "permissions");
+  same(Object.keys(manifest).sort(), ["minimum_chrome_version", "manifest_version", "name", "version", "description", "action", "background", "permissions", "host_permissions", "content_security_policy", "icons", "commands"].sort(), "manifest fields");
+  if (manifest.version !== "1.5.1" || manifest.minimum_chrome_version !== "120" || manifest.manifest_version !== 3 || !/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(manifest.version)) fail("Invalid manifest version");
+  same(manifest.permissions, ["storage", "alarms", "notifications"], "permissions");
   same(manifest.host_permissions, ["https://api.coingecko.com/*"], "host permissions");
   same(manifest.content_security_policy, { extension_pages: PRODUCTION_CSP }, "content security policy");
   same(manifest.background, { service_worker: "background.js", type: "module" }, "background");
@@ -62,13 +62,13 @@ export async function validateInputs(root) {
     if (/\.(js|html|css|json|md|txt)$/.test(name) || name === "LICENSE") {
       const text = bytes.toString("utf8"); scanCredentials(text, name);
       if (RUNTIME_FILES.includes(name) && /\.(js|html|css|json)$/.test(name)) {
-        if (/ai-brief|DEV_AI_|AI_BRIEF|gemini|generativelanguage|localhost|127\.0\.0\.1|supabase|telemetry|analytics|zmetricsToken|zmetricsEmail|fonts\.googleapis|fonts\.gstatic|\beval\s*\(|\bnew\s+Function\s*\(/i.test(text)) fail(`Non-production content: ${name}`);
+        if (!["terms.html", "privacy.html"].includes(name) && /ai-brief|DEV_AI_|AI_BRIEF|gemini|generativelanguage|localhost|127\.0\.0\.1|supabase|telemetry|analytics|zmetricsToken|zmetricsEmail|fonts\.googleapis|fonts\.gstatic|\beval\s*\(|\bnew\s+Function\s*\(/i.test(text)) fail(`Non-production content: ${name}`);
         for (const match of text.matchAll(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?)["']([^"']+)["']/g)) {
           if (!match[1].startsWith("./") || !data.has(match[1].slice(2))) fail(`Unbundled import: ${name}`);
         }
         const assets = name.endsWith(".html") ? [...text.matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1])
           : name.endsWith(".css") ? [...text.matchAll(/url\(['"]?([^'")]+)['"]?\)/g)].map(m => m[1]) : [];
-        if (assets.some(asset => !data.has(asset))) fail(`Unbundled resource: ${name}`);
+        if (assets.some(asset => !data.has(asset) && !["https://www.coingecko.com/en/api/", "https://www.coingecko.com/en/api_terms", "https://www.coingecko.com/en/privacy", "https://policies.google.com/privacy", "https://zmetrics.net/privacy"].includes(asset))) fail(`Unbundled resource: ${name}`);
       }
     }
     if (name.endsWith(".png") && bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") fail(`Invalid PNG: ${name}`);
@@ -77,6 +77,10 @@ export async function validateInputs(root) {
       const result = spawnSync(process.execPath, ["--check", resolve(root, name)], { encoding: "utf8" });
       if (result.status !== 0) fail(`JavaScript syntax check failed: ${name}`);
     }
+  }
+  for (const legal of ["terms.html", "privacy.html"]) {
+    const text = data.get(legal).toString("utf8");
+    if (/<script|\son[a-z]+\s*=|javascript:|Local draft|Prepared candidate/i.test(text)) fail(`Unsafe or draft legal page: ${legal}`);
   }
   if (!data.get("fonts/OFL.txt").includes(Buffer.from("SIL OPEN FONT LICENSE Version 1.1"))) fail("Missing font license");
   return { version: manifest.version, files: [...RELEASE_FILES], data };
@@ -123,13 +127,13 @@ export async function packageRelease({ root = SOURCE_ROOT, output = resolve(root
   const entries = [];
   for (const file of result.files) entries.push([file, await readFile(resolve(result.directory, file))]);
   const bytes = createZip(entries); readZip(bytes);
-  const directory = dirname(result.directory), zipName = `zmetrics-${result.version}.zip`;
+  const directory = dirname(result.directory), zipName = `zmetrics-${result.version}-chrome-web-store.zip`;
   const zip = resolve(directory, zipName);
   const sourceHashes = [];
   for (const file of SOURCE_FILES) sourceHashes.push(`${sha256(await safeRead(await realpath(root), file))}  ${file}`);
   const sourceManifest = sourceHashes.join("\n") + "\n";
   const metadata = { version: result.version, zip: zipName, zipSha256: sha256(bytes), files: result.hashes,
-    sourceManifestSha256: sha256(Buffer.from(sourceManifest)), reference: "Store-delivered 1.4.8 verified 2026-10-18; see docs/release-reference.json", originalUploadZipIdentityVerified: false };
+    sourceManifestSha256: sha256(Buffer.from(sourceManifest)), reference: "1.5.1 release candidate; not yet submitted or approved by Chrome Web Store", storeStatus: "unpublished-candidate" };
   await writeFile(zip, bytes, { flag: "wx" });
   await writeFile(resolve(directory, "FILES.sha256"), Object.entries(result.hashes).map(([name, hash]) => `${hash}  ${name}`).join("\n") + "\n", { flag: "wx" });
   await writeFile(resolve(directory, "SOURCE.sha256"), sourceManifest, { flag: "wx" });

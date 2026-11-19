@@ -9,6 +9,18 @@
 <body>
   <div class="app">
 
+    <section id="terms-card" class="terms-card" aria-labelledby="terms-title">
+      <div class="terms-heading">
+        <img class="zm-logo" src="icons/zmetrics-logo.png" alt="ZMetrics">
+        <h1 id="terms-title">Before you start</h1>
+      </div>
+      <p>Prices and searches use CoinGecko. Chrome Sync saves your watchlist and favorite, which can refresh in the background.</p>
+      <p class="terms-links">Read the <a href="terms.html" target="_blank" rel="noopener noreferrer">Terms</a> and <a href="privacy.html" target="_blank" rel="noopener noreferrer">Privacy</a>.</p>
+      <button id="accept-terms" type="button">Accept terms and continue</button>
+      <p id="terms-error" role="status"></p>
+    </section>
+    <div id="tracker-content" class="hidden">
+
     <!-- HEADER -->
     <div class="zm-header">
       <div class="zm-title">
@@ -18,6 +30,7 @@
       </div>
 
       <div class="zm-header-actions">
+        <button id="alerts-btn" type="button" aria-label="Open price alerts" title="Price alerts"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button>
         <button id="refresh-btn">↻</button>
         <button id="settings-btn">⚙</button>
       </div>
@@ -32,6 +45,38 @@
       </div>
 
       <!-- ASSETS SECTION -->
+      <div class="options-tabs" role="group" aria-label="Options section">
+        <button id="options-watchlist-tab" type="button" aria-pressed="true">Watchlist</button>
+        <button id="options-alerts-tab" type="button" aria-pressed="false">Price alerts</button>
+      </div>
+      <section id="alerts-panel" class="hidden" aria-labelledby="alerts-title">
+        <div class="alert-row-heading"><h2 id="alerts-title" class="panel-section-title">Price alerts</h2><span id="alerts-count">0/10 active</span></div>
+        <p class="alerts-help">Saved on this device only, not Chrome Sync. Currency stays fixed for each alert.</p>
+        <p class="alerts-help">Checks about every 5 minutes while Chrome is running.</p>
+        <p id="alerts-notice" class="alerts-notice hidden" role="status"></p>
+        <form id="alert-form" class="alert-form">
+          <label for="alert-asset">Asset</label>
+          <select id="alert-asset" class="settings-select" required></select>
+          <div class="alert-form-grid">
+            <div><label for="alert-direction">Condition</label><select id="alert-direction" class="settings-select"><option value="gte">At or above</option><option value="lte">At or below</option></select></div>
+            <div><label for="alert-currency">Currency</label><select id="alert-currency" class="settings-select"><option value="usd">USD</option><option value="eur">EUR</option></select></div>
+          </div>
+          <label for="alert-target">Target price</label>
+          <input id="alert-target" type="text" inputmode="decimal" placeholder="e.g. 75000 or 0.00000012" maxlength="128" autocomplete="off" required>
+          <p class="alerts-help">Starts with a fresh baseline, then notifies once on a crossing.</p>
+          <div class="alert-row-actions"><button id="alert-save" type="submit">Create alert</button><button id="alert-cancel" type="button" class="hidden">Cancel edit</button></div>
+        </form>
+        <p id="alerts-message" role="status" aria-live="polite"></p>
+        <button id="alerts-retry" type="button" class="hidden">Retry</button>
+        <p id="alerts-check-state" class="alerts-help"></p>
+        <div id="alerts-list"></div>
+        <details class="alerts-help"><summary>How alerts work</summary>
+          <p>Creating, editing or reactivating an alert, or restarting Chrome, requires a fresh baseline. An already-satisfied target does not immediately notify. Editing keeps its current status.</p>
+          <p>Sleep, offline periods and provider limits can delay checks. A price briefly reached between checks may be missed. Notifications depend on Chrome and system settings.</p>
+          <p>Hiding an asset keeps its alerts active. Removing it pauses its alerts. Alerts are informational, not trading instructions.</p>
+        </details>
+      </section>
+      <div id="settings-general">
       <div class="panel-section">
         <div class="panel-section-title">Assets</div>
 
@@ -69,6 +114,19 @@
         </div>
       </div>
 
+      <!-- ABOUT -->
+      <section class="settings-about" aria-labelledby="about-title">
+        <h2 id="about-title" class="panel-section-title">About</h2>
+        <div class="settings-about-row">
+          <nav class="zm-policy-links" aria-label="Extension policies">
+            <a href="terms.html" target="_blank" rel="noopener noreferrer" aria-label="Terms (opens in a new tab)">Terms</a>
+            <a href="privacy.html" target="_blank" rel="noopener noreferrer" aria-label="Privacy (opens in a new tab)">Privacy</a>
+          </nav>
+          <a class="zm-provider-credit" href="https://www.coingecko.com/en/api/" target="_blank" rel="noopener noreferrer" aria-label="Powered by CoinGecko (opens in a new tab)" title="Market data provided by CoinGecko — opens in a new tab">Powered by CoinGecko</a>
+        </div>
+      </section>
+
+      </div>
     </div>
 
     <!-- TABLE -->
@@ -86,8 +144,11 @@
       <button id="zmetrics-x-link" class="zm-social-link" type="button" aria-label="Open @zmetrics on X" title="@zmetrics on X">
         <span class="zm-x-icon" aria-hidden="true">𝕏</span>
       </button>
-      <div id="update-time" class="timestamp"></div>
+      <div class="zm-quote-meta">
+        <div id="update-time" class="timestamp"></div>
+      </div>
     </div>
+
 
     <!-- RADAR: derived locally from the existing market snapshot -->
     <section id="radar" class="radar-card" aria-labelledby="radar-title" aria-busy="true">
@@ -109,6 +170,7 @@
       </div>
     </section>
 
+    </div>
   </div>
 
   <script type="module" src="popup.js"></script>

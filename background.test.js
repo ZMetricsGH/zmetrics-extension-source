@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 function makeStorage() {
-  const values = { session: {} };
+  const values = { local: { zmetrics_terms_accepted_version: "1.5" }, session: {}, sync: {} };
   const area = (name) => ({
     get(defaults, callback) {
       callback({ ...defaults, ...values[name] });
@@ -16,7 +16,7 @@ function makeStorage() {
       callback?.();
     }
   });
-  return { values, session: area("session"), local: area("session") };
+  return { values, session: area("session"), local: area("local"), sync: area("sync"), onChanged: eventSlot() };
 }
 
 function eventSlot() {
@@ -39,22 +39,27 @@ test("background worker", async (t) => {
   const events = {
     command: eventSlot(),
     removed: eventSlot(),
-    message: eventSlot()
+    message: eventSlot(), notification: eventSlot()
   };
   const createdWindows = [];
   const removedWindows = [];
   let nextWindowId = 42;
   const broadcasts = [];
   const requests = [];
-  let finish;
+  const notices = [];
+  let finish, fetchMode;
   globalThis.fetch = url => {
     requests.push(url);
+    if (fetchMode) return fetchMode(url);
     return new Promise(resolve => { finish = resolve; });
   };
 
   globalThis.chrome = {
     runtime: {
       id: "test-extension", onMessage: events.message,
+      getManifest: () => ({ action: { default_title: "ZMetrics" } }),
+      getURL: path => `chrome-extension://test-extension/${path}`,
+      onStartup: eventSlot(), onInstalled: eventSlot(),
       sendMessage(message, callback) { broadcasts.push(message); callback?.(); }
     },
     commands: { onCommand: events.command },
@@ -73,7 +78,11 @@ test("background worker", async (t) => {
         removedWindows.push(windowId);
       }
     },
-    storage
+    storage,
+    notifications: { onClicked: events.notification, async getPermissionLevel() { return "granted"; },
+      async create(id, options) { notices.push({ id, options }); }, async clear() {} },
+    action: { async setBadgeText() {}, async setTitle() {}, async setBadgeBackgroundColor() {}, async setBadgeTextColor() {} },
+    alarms: { onAlarm: eventSlot(), async clear() {}, async get() {}, async create() {} }
   };
 
   await import("./background.js");
@@ -101,6 +110,10 @@ test("background worker", async (t) => {
       events.message.dispatch(message, sender, resolve).then(result => { if (result !== true) resolve(undefined); });
     });
     const message = { type: "zmetrics:get-markets", currency: "usd", ids: ["bitcoin"] };
+    delete storage.values.local.zmetrics_terms_accepted_version;
+    assert.deepEqual(await send(message), { error: "Market data unavailable" });
+    assert.equal(requests.length, 0);
+    storage.values.local.zmetrics_terms_accepted_version = "1.5";
     assert.equal(await send(message, { id: "other-extension" }), undefined);
     assert.equal(await send({ type: "unknown" }), undefined);
     assert.deepEqual(await send({ ...message, currency: "invalid" }), { error: "Market data unavailable" });
@@ -117,5 +130,69 @@ test("background worker", async (t) => {
     assert.equal(broadcasts[0].type, "zmetrics:markets-updated");
     assert.deepEqual(await send(message), a);
     assert.equal(requests.length, 1);
+  });
+
+  const send = (message, sender = { id: "test-extension" }) => new Promise(resolve => {
+    events.message.dispatch(message, sender, resolve).then(result => { if (result !== true) resolve(undefined); });
+  });
+  await t.test("actual worker RPC shares favorite/alert/view assets, triggers and opens alert UI on notification click", async () => {
+    let price = 9;
+    fetchMode = async url => {
+      return { ok: true, json: async () => new URL(url).searchParams.get("ids").split(",").map(id => ({
+        id, current_price: price, last_updated: new Date().toISOString()
+      })) };
+    };
+    storage.values.sync.favoriteCoinId = "solana";
+    const create = { type: "zmetrics:price-alerts", action: "create", assetId: "ethereum", target: "10", currency: "usd", direction: "gte" };
+    assert.equal(await send(create, { id: "other-extension" }), undefined);
+    const created = await send(create);
+    assert.equal(created.data.alerts[0].status, "active");
+    await new Promise(resolve => setTimeout(resolve, 5));
+    await send({ type: "zmetrics:get-markets", currency: "usd", ids: ["bitcoin"], force: true });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(new URL(requests.at(-1)).searchParams.get("ids").split(","), ["bitcoin", "ethereum", "solana"]);
+    assert.equal(storage.values.local.zmetrics_price_alerts_v1.alerts[0].baseline.price, 9);
+    price = 10; await new Promise(resolve => setTimeout(resolve, 5));
+    await send({ type: "zmetrics:get-markets", currency: "usd", ids: ["bitcoin"], force: true });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(notices.length, 1);
+    assert.equal(storage.values.local.zmetrics_price_alerts_v1.alerts[0].delivery.status, "shown");
+    assert.equal(storage.values.sync.zmetrics_price_alerts_v1, undefined);
+    await events.notification.dispatch(notices[0].id);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(createdWindows.at(-1).url, "window.html#alerts");
+    const before = createdWindows.length;
+    await events.notification.dispatch("unrelated-id"); await new Promise(resolve => setImmediate(resolve));
+    assert.equal(createdWindows.length, before);
+  });
+
+  await t.test("worker persists HTTP429 cooldown and reloads it before any new market request", async () => {
+    storage.values.sync.favoriteCoinId = null;
+    fetchMode = async () => ({ ok: false, status: 429, headers: { get: () => "120" } });
+    const query = { type: "zmetrics:get-markets", currency: "usd", ids: ["bitcoin"], force: true };
+    await send(query);
+    assert.ok(storage.values.local.zmetrics_market_retry_until_v1 > Date.now());
+    const count = requests.length;
+    await import("./background.js?worker-restart");
+    await send({ ...query, currency: "eur" });
+    assert.equal(requests.length, count);
+    assert.equal(notices.length, 1, "triggered alert never replayed after restart");
+  });
+
+  await t.test("unreadable alert schema fails closed without disabling existing market prices or broadening request validation", async () => {
+    storage.values.local.zmetrics_price_alerts_v1 = { version: 99, alerts: [] };
+    delete storage.values.local.zmetrics_market_retry_until_v1;
+    fetchMode = async () => ({ ok: true, json: async () => [{ id: "bitcoin", current_price: 9, last_updated: new Date().toISOString() }] });
+    await import("./background.js?corrupt-alerts");
+    const count = requests.length;
+    const query = { type: "zmetrics:get-markets", currency: "usd", ids: ["bitcoin"], force: true };
+    assert.equal((await send(query)).snapshot.markets.bitcoin.price, 9);
+    assert.equal(requests.length, count + 1);
+    assert.match((await send({ type: "zmetrics:price-alerts", action: "list" })).error, /not been overwritten/);
+    for (const ids of ["bitcoin", [], null]) {
+      assert.deepEqual(await send({ ...query, ids }), { error: "Market data unavailable" });
+    }
+    assert.equal(requests.length, count + 1);
+    assert.equal(storage.values.local.zmetrics_price_alerts_v1.version, 99);
   });
 });

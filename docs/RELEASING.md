@@ -1,72 +1,64 @@
-# Reproducing and verifying published v1.4.8
+# Release procedure
 
-This is Public Source Code for Transparency — All Rights Reserved. Technical
-instructions do not grant copying/execution/redistribution rights; see COPYRIGHT.txt.
+Current candidate: **1.5.1**. Follow `RELEASE_1.5.1.md` for its feature scope,
+permissions, privacy reconciliation, verification and publication status. The
+procedure below is retained as historical 1.5.0 evidence, not a statement that
+1.5.1 is approved or that its new notifications permission was tested in 1.5.0.
 
-## Independent build
+## Current 1.5.1 source publication
 
-Use only this source directory and Node 24.13.1 (no npm install or environment file).
-On a fresh authorized copy run `npm run check`, `npm test`, `npm run package`,
-`node scripts/verify-release.js`, then `npm run verify:reference -- dist/extension`.
-Build a second fresh copy the same way and compare ZIP, FILES.sha256, SOURCE.sha256,
-SHA256SUMS and release.json. The ZIP is deterministic (sorted stored entries, fixed
-timestamps), containing exactly 18 files. No private transformations or inputs exist.
-Windows and Linux GitHub Actions and clean Windows clones validate this process.
-macOS has not been separately tested. All 92 tests pass on both CI platforms.
+The owner explicitly authorized publishing the 1.5.1 extension source before the
+official Store release. Earlier instructions to withhold the public snapshot are
+historical and superseded for source publication. Store approval and delivery
+remain separate and are not claimed by a GitHub update.
 
-The rebuilt ZIP will not equal the original v5 ZIP container: compression/order/
-timestamps differ. Every extracted file equals v5 exactly. Do not re-upload 1.4.8.
-Original matching ZIP SHA-256:
-`71d184975c8d59a0d229ecbf568826122fa659e8070261445aa6601f65d47918`.
-The exact ZIP actually uploaded still requires publisher/upload-record confirmation.
+Export SOURCE_FILES only, without private Git history. In a fresh extension-only
+checkout run `npm run check:source`, `npm test`, `npm run package` and
+`npm run verify`. Build an independent export and compare all 26 payload hashes
+and the deterministic ZIP SHA-256. The package must match the candidate used for
+the English 1.5.1 video. Keep the generated ZIP, FILES.sha256, SOURCE.sha256,
+SHA256SUMS and release.json for the official Store submission. Generated output
+stays outside the source tree committed to GitHub.
 
-## Store correspondence
+Public source: https://github.com/ZMetricsGH/zmetrics-extension-source.
+Update main without rewriting its earlier public history. The prior 1.4.8 Store
+verification applies only to that historical snapshot. After Store approval,
+compare the signed delivered payload to the new FILES.sha256 before claiming
+verified delivery of 1.5.1. Follow RELEASE_1.5.1.md for outstanding Store checks.
 
-1. Obtain the official installed extension from Chrome or a full CRX from Google's
-   update service for ID `ipihfpalipjpdoboegoemfhfldcpdeke`. Record URL/time/CRX SHA-256
-   and manifest version. Google may deliver a newer version later; never relabel it.
-2. For CRX3 run `node scripts/verify-crx.js /absolute/path/package.crx`. This checks
-   all archive signatures, extension-ID proof and Chromium's pinned Store publisher
-   key. A supported Chrome installation is still recommended for its own validation.
-3. Extract the embedded ZIP safely into a fresh directory (CRX3 ZIP offset is
-   12 + little-endian uint32 at byte 8). Do not execute the extracted code to compare
-   it. Alternatively inspect the Store-installed extension directory without editing it.
-4. Run `node scripts/verify-store.js /absolute/path/extracted`. It requires all 18
-   payload files, accepts only the exact Google update_url addition in the manifest
-   and the recorded `_metadata/verified_contents.json` hash, and rejects unknown files,
-   changed permissions or other differences. Locally generated computed_hashes.json
-   is not silently ignored: obtain clean Store bytes or review it separately.
-5. Archive the evidence and report any exception explicitly. The recorded CRX hash
-   and all three signatures were verified on October 18, 2026. Hashes alone do not
-   establish where a file came from; signed identity and official retrieval matter.
+## Historical 1.5.0 procedure
 
-## Future versions and approval
+1. Export only SOURCE_FILES to a fresh extension-only source directory. Keep
+   All Rights Reserved notices and third-party licenses. Do not export web/backend,
+   browser QA profiles, private experiment modules or development infrastructure.
+2. From that directory run check, tests, package and verify. Repeat in another
+   fresh directory and compare ZIP bytes/SHA-256. The build copies source verbatim.
+3. Inspect the exact ZIP with an independent ZIP reader, test CRCs, reject duplicate/
+   unsafe paths, confirm 1.5.0/MV3/Chrome120, storage+alarms and CoinGecko-only host
+   access. Extract that exact ZIP and run real-browser checks on the extraction.
+4. Retain FILES.sha256, SOURCE.sha256, SHA256SUMS and release.json. Pin the private
+   release commit and source snapshot hash in the final local validation report.
+5. Owner reviews bundled Terms/Privacy, support identity and release notes. The live
+   website privacy policy currently describes 1.4.8: before distribution add the
+   favorite preference/session quote, background refresh/alarms and local acceptance
+   version described in privacy.html. The matching website update is already committed on private branch
+   codex/privacy-1.5.0 and validated in preview; deployment still requires approval.
+6. In the Store dashboard reconcile storage/alarms/host justifications and privacy
+   practices. Submit only the verified final ZIP for the existing extension ID
+   ipihfpalipjpdoboegoemfhfldcpdeke. Submission/publication needs separate approval.
+7. After actual Store approval/delivery, verify the downloaded signed package against
+   FILES.sha256, allowing only Google's documented manifest/metadata additions.
+   Record actual delivery identity and public release date. Do not label a candidate
+   Store-verified or reuse 1.4.8's verification evidence for 1.5.0.
+8. Only after approval publish this extension-only source snapshot and matching
+   v1.5.0 release/checksums. No public repository operation is authorized now.
 
-Freeze production source, scan and build/test it in isolation, review permissions/
-privacy/provider terms, then approve the exact ZIP hash. Record the public source
-commit, version tag, source/package file hashes and Store upload receipt. After
-Store approval verify delivered CRX/payload and publish source tag/release with the
-evidence. Never mix unpublished development features into a historical tag.
-Do not silently replace this 1.4.8 baseline. Future builds need a separate explicit
-inventory/reference review and unused Store version. CI validates only; publication
-and the first repository migration require separate owner approval.
+Source builds are technically reproducible; build instructions are not a copyright
+license. Owner-confirmed current-free-use CoinGecko entitlement is retained.
+Provider attribution/user-agreement obligations remain; no future commercial API
+entitlement is implied. Terms acceptance is explicit and local, not retrospective
+proof that earlier users accepted terms. Legal effectiveness merits owner review.
 
-## GitHub release assets
-
-The v1.4.8 release attaches the deterministic 18-file extension ZIP and a complete
-52-file source ZIP, FILES.sha256, SOURCE.sha256, release.json, STORE-VERIFICATION.json,
-PUBLICATION.json and SHA256SUMS. PUBLICATION.json records the exact tagged commit,
-package/source archive hashes and Store correspondence scope. SHA256SUMS covers all
-seven other assets; its own digest is recorded in the release notes.
-
-For an independent check, download the release assets, verify SHA256SUMS, inspect
-PUBLICATION.json and the tag's commit, then rebuild from that source and compare
-the extension ZIP and FILES.sha256. SOURCE.sha256 verifies every repository source
-file; it excludes .git and generated build outputs. The deterministic source ZIP
-contains exactly those files, with no private preparation artifacts. GitHub also
-provides its own source archives, whose ZIP container bytes may differ.
-
-The stored Store CRX and original local ZIP are reference evidence rather than
-release uploads; their hashes/official retrieval evidence remain in the source.
-Exact original upload-container provenance is explicitly unconfirmed. A released
-source tag must never be moved to include later extension functionality.
+The owner confirmed express CoinGecko authorization for the Options-only credit
+on October 18, 2026. Retain that confirmation privately; do not infer equivalent
+permission for other products or future commercial use.

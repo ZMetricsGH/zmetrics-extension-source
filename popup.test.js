@@ -85,6 +85,35 @@ for (const surface of ["popup.html", "window.html"]) {
   });
 }
 
+for (const surface of ["popup.html", "window.html"]) {
+  test(`${surface} keeps the main view minimal and attribution only in Options About`, async () => {
+    const html = await readFile(new URL(surface, import.meta.url), "utf8");
+    assert.doesNotMatch(html, /zm-provider-footer/);
+    const market = html.slice(html.indexOf('<div class="zm-market-footer">'), html.indexOf('<!-- RADAR:'));
+    assert.match(market, /class="zm-quote-meta"/);
+    assert.match(market, /id="update-time"/);
+    assert.doesNotMatch(market, /zm-provider-credit|CoinGecko|Powered by/);
+    assert.doesNotMatch(market, /href="(?:terms|privacy)\.html"/);
+    const about = html.match(/<section class="settings-about"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    assert.ok(about);
+    assert.match(about, /<h2 id="about-title"[^>]*>About<\/h2>/);
+    for (const page of ["terms", "privacy"]) {
+      assert.match(about, new RegExp(`href="${page}\\.html" target="_blank" rel="noopener noreferrer"`));
+      assert.equal((html.match(new RegExp(`href="${page}\\.html"`, "g")) || []).length, 2, "consent and About retain the same legal destination");
+    }
+    assert.equal((html.match(/class="zm-provider-credit"/g) || []).length, 1);
+    assert.match(about, />Powered by CoinGecko<\/a>/);
+    assert.doesNotMatch(about, /<img/);
+    assert.match(about, /https:\/\/www\.coingecko\.com\/en\/api\//);
+    assert.ok(html.indexOf('class="shortcut-section') < html.indexOf('class="settings-about"'));
+    assert.ok(html.indexOf('class="settings-about"') < html.indexOf('<!-- TABLE -->'));
+    for (const credit of html.matchAll(/<a class="zm-provider-credit"[^>]*>([\s\S]*?)<\/a>/g)) {
+      assert.match(credit[0], /href="https:\/\/www\.coingecko\.com\/en\/api\/" target="_blank" rel="noopener noreferrer"/);
+      assert.equal(credit[1], "Powered by CoinGecko");
+    }
+  });
+}
+
 test("real popup and floating-window module synchronizes prices, currency and preferences", async (t) => {
   const original = { chrome: globalThis.chrome, document: globalThis.document, fetch: globalThis.fetch, setInterval: globalThis.setInterval,
     setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
@@ -92,7 +121,7 @@ test("real popup and floating-window module synchronizes prices, currency and pr
   t.after(() => { Object.assign(globalThis, original); Date.now = originalNow; });
   const messages = [], changes = [], writes = [], polls = [], searches = [];
   const preferences = {};
-  const localPreferences = {}, openedTabs = [];
+  const localPreferences = { zmetrics_terms_accepted_version: "1.5" }, openedTabs = [];
   let marketRequests = 0;
   const marketUrls = [];
   let failPrices = false;
@@ -110,7 +139,7 @@ test("real popup and floating-window module synchronizes prices, currency and pr
     fetchImpl: async url => {
       marketRequests++;
       marketUrls.push(url);
-      if (failPrices) return { ok: false, status: 429 };
+      if (failPrices) return { ok: false, status: 503 };
       const query = new URL(url).searchParams;
       const price = query.get("vs_currency") === "eur" ? 90 : 100;
       return { ok: true, json: async () => query.get("ids").split(",").map(id => ({
@@ -209,6 +238,24 @@ test("real popup and floating-window module synchronizes prices, currency and pr
     assert.equal(table(popup), table(floating));
   });
 
+  await t.test("favorite stars select one asset, switch, toggle off, persist across views and do not refetch a cached watchlist", async () => {
+    const star = (document,id) => document.elements.get("settings-coins").children.find(row=>row.dataset.id===id).children[1];
+    const before = marketRequests;
+    star(popup,"bitcoin").click(); await flush();
+    assert.equal(preferences.favoriteCoinId,"bitcoin");
+    assert.equal(star(popup,"bitcoin")["aria-pressed"],"true");
+    assert.equal(star(floating,"bitcoin").textContent,"★");
+    assert.match(table(popup),/aria-label="Favorite asset"/);
+    star(floating,"ethereum").click(); await flush();
+    assert.equal(preferences.favoriteCoinId,"ethereum");
+    assert.equal(star(popup,"bitcoin")["aria-pressed"],"false");
+    assert.equal(star(popup,"ethereum")["aria-pressed"],"true");
+    star(popup,"ethereum").click(); await flush();
+    assert.equal(preferences.favoriteCoinId,null);
+    assert.doesNotMatch(table(floating),/aria-label="Favorite asset"/);
+    assert.equal(marketRequests,before);
+  });
+
   await t.test("watchlist changes sync and only write the modified preference", async () => {
     const input = checkbox(popup, "bitcoin");
     input.checked = false;
@@ -273,7 +320,7 @@ test("real popup and floating-window module synchronizes prices, currency and pr
   await t.test("deleting base/custom assets syncs without fetching or overwriting unrelated preferences", async () => {
     const before = marketRequests;
     const remove = (document, id) => document.elements.get("settings-coins").children
-      .find(row => row.dataset.id === id).children[1].children[1].click();
+      .find(row => row.dataset.id === id).children[2].children[1].click();
     remove(popup, "bitcoin");
     await flush();
     assert.deepEqual(Object.keys(writes.at(-1)).sort(), ["coinOrder", "deletedBaseIds", "enabledCoinIds"]);
@@ -400,18 +447,18 @@ test("real popup and floating-window module synchronizes prices, currency and pr
     popup.visibilityState = "hidden";
     p.get("radar-toggle").click();
     await flush();
-    assert.equal(Object.keys(localPreferences).length, 0);
+    assert.equal(Object.keys(localPreferences).filter(key => key.startsWith("zmetrics_radar_seen_v1:")).length, 0);
     popup.visibilityState = "visible";
     popup.dispatch("visibilitychange");
     await flush();
     assert.equal(p.get("radar-toggle")["aria-expanded"], "true");
-    assert.equal(Object.keys(localPreferences).length, 1);
+    assert.equal(Object.keys(localPreferences).filter(key => key.startsWith("zmetrics_radar_seen_v1:")).length, 1);
     assert.equal(p.get("radar-more").dataset.new, "true");
     assert.equal(f.get("radar-toggle").dataset.new, "true"); // Secondary signals remain unseen.
     p.get("radar-more").open = true;
     p.get("radar-more").dispatch("toggle");
     await flush();
-    assert.equal(Object.keys(localPreferences).length, 3);
+    assert.equal(Object.keys(localPreferences).filter(key => key.startsWith("zmetrics_radar_seen_v1:")).length, 3);
     assert.equal(p.get("radar-toggle").dataset.new, "false");
     assert.equal(f.get("radar-toggle").dataset.new, "false");
     p.get("radar-toggle").click();
@@ -458,6 +505,21 @@ test("real popup and floating-window module synchronizes prices, currency and pr
     assert.equal(popup.elements.get("radar").dataset.state, "empty");
     assert.equal(floating.elements.get("radar").dataset.state, "empty");
     assert.equal(marketRequests, before);
+  });
+
+  await t.test("starring a disabled asset enables it; disabling/deleting the favorite clears it in the same preference write", async () => {
+    const star = (document,id) => document.elements.get("settings-coins").children.find(row=>row.dataset.id===id).children[1];
+    star(popup,"ethereum").click(); await flush();
+    assert.equal(preferences.favoriteCoinId,"ethereum");
+    assert.ok(preferences.enabledCoinIds.includes("ethereum"));
+    const enabled=checkbox(floating,"ethereum"); enabled.checked=false; enabled.dispatch("change"); await flush();
+    assert.equal(preferences.favoriteCoinId,null);
+    assert.deepEqual(Object.keys(writes.at(-1)).sort(),["enabledCoinIds","favoriteCoinId"]);
+    star(floating,"ethereum").click(); await flush();
+    floating.elements.get("settings-coins").children.find(row=>row.dataset.id==="ethereum").children[2].children[1].click(); await flush();
+    assert.equal(preferences.favoriteCoinId,null);
+    assert.ok(preferences.deletedBaseIds.includes("ethereum"));
+    assert.ok("favoriteCoinId" in writes.at(-1));
   });
 
   await t.test("packaged production UI restores pre-Radar preferences without rewriting them", async t => {
@@ -515,3 +577,22 @@ test("real popup and floating-window module synchronizes prices, currency and pr
     assert.equal(marketRequests, beforeRequests);
   });
 });
+
+for (const surface of ["popup.html", "window.html"]) {
+  test(`${surface} keeps compact onboarding explicit with the original legal destinations`, async () => {
+    const html = await readFile(new URL(surface, import.meta.url), "utf8");
+    const card = html.match(/<section id="terms-card"[\s\S]*?<\/section>/)?.[0];
+    assert.ok(card);
+    assert.match(card, /Before you start/);
+    assert.doesNotMatch(card, /Welcome to ZMetrics/);
+    assert.match(card, /CoinGecko/);
+    assert.match(card, /Chrome Sync/);
+    assert.match(card, /refresh in the background/);
+    assert.match(card, /href="terms.html" target="_blank" rel="noopener noreferrer"/);
+    assert.match(card, /href="privacy.html" target="_blank" rel="noopener noreferrer"/);
+    assert.match(card, /id="accept-terms" type="button">Accept terms and continue/);
+    assert.match(card, /id="terms-error" role="status"/);
+    assert.match(html, /id="tracker-content" class="hidden"/);
+    assert.equal((card.match(/<button/g) || []).length, 1);
+  });
+}

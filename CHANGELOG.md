@@ -1,23 +1,58 @@
 # Changelog
 
-## 1.4.8 — published Chrome Web Store reference
+## 1.5.1 - release candidate (unpublished)
 
-Owner reports publication; Google delivered version 1.4.8 on October 18, 2026.
-This snapshot records the actual delivered application payload: popup/floating
-window, configurable watchlist, USD/EUR, local Smart Market Radar with hidden BTC
-benchmark and local read-state. There is no favorite badge or alarms permission.
+- Local price alerts with fixed USD/EUR, both crossing directions, up to ten
+  active definitions, pause/edit/delete and manual reactivation.
+- Native notification bell and compact Options tab; full-precision targets.
+- Durable one-shot delivery markers, fresh baselines, timestamp/order guards,
+  approximate five-minute monitoring and shared CoinGecko queries/cooldown.
+- New notifications permission and corresponding local privacy/limits disclosures.
+- Includes the favorite badge/background monitoring and interface improvements
+  from the validated 1.5.0 candidate listed below. Smart Market Radar, watchlist
+  management, USD/EUR and the floating window remain available.
+- No AI prototype, extension telemetry, new backend or account system.
+- Version is prepared for submission; no Store approval or publication is claimed.
 
-Source-only notices, tests, standalone deterministic packaging and verification
-documentation are added for transparency; they do not change Store runtime bytes.
-Later favorite/alarms, attribution and legal-page preparation are excluded.
-The retrieval date is not asserted to be the exact publication date.
+## 1.5.0 — release candidate (unpublished)
 
-## Public source release preparation
+### New
+- Select one favorite cryptocurrency and show its approximate price in Chrome's
+  native toolbar badge, with a full decimal price, currency and provider time in
+  the tooltip. Compact SI formatting preserves tiny prices without rounding to zero.
+- Optional background refresh/expiry via Chrome alarms, including while both views
+  are closed. Favorite selection is shared through Chrome Sync.
+- Linked CoinGecko attribution, bundled Terms/Privacy and local terms acceptance
+  before market/search requests. Acceptance stores only a public version locally.
 
-- Reserved-rights notices and owner identity finalized for transparency publication.
-- Standalone build tools handle Windows temporary roots on another volume or a
-  junction, while preserving containment and symlink checks. Two regression tests
-  added; extension runtime and version unchanged.
-- 92 tests, clean builds and reference checks pass on Windows and Linux CI.
-- Release checksums bind complete source, deterministic package and Store evidence
-  to the exact v1.4.8 source commit. No website/backend or later features are included.
+### Interface
+- Stable 384px native Chrome popup width prevents compressed columns and wrapping
+  prices; compact, single-action first-use notice preserves explicit acceptance.
+- Minimal Options / About section contains Terms, Privacy and the linked CoinGecko
+  credit. Main popup and floating window have no legal/provider footer. Keyboard
+  focus, dark scroll areas and narrow floating-window layouts remain supported.
+
+### Fixed
+- Stale/missing/failed quotes clear the numeric badge rather than presenting an old
+  value as current. Obsolete favorite/currency responses cannot replace newer state.
+- Restored base assets re-added through search remain valid custom favorites.
+- Disabling/removing a favorite clears it; selecting a disabled asset enables it.
+- Full-price tooltip now expands scientific notation for very small numeric prices.
+
+### Reliability
+- Reuse shared snapshots/cache and in-flight covering queries to avoid duplicate
+  favorite fetches. Expiry refresh bypasses recently fetched but stale provider data.
+- Restore fresh session quotes on worker recreation; reject disk-persisted quote
+  assumptions on browser restart. Serialize native display/storage/alarm writes.
+
+### Retained from published 1.4.8 (not newly introduced)
+Smart Market Radar, hidden BTC benchmark, semantic viewed-state, percentage-point
+help, configurable watchlist, USD/EUR, floating window/shortcut, bundled Manrope,
+strict CSP and safe markup/negative percentage formatting.
+
+Private AI experiments, website updates/SEO, backend and marketing features are
+excluded. Chrome alarms are approximate and do not wake a suspended computer;
+the tooltip exposes the quote time and the badge is not a real-time trading feed.
+
+## 1.4.8 — previously published
+Verified historical Store payload; exact publication date is not inferred here.

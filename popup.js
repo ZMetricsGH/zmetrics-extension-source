@@ -1,6 +1,8 @@
+import { readTerms, acceptTerms, TERMS_KEY, TERMS_VERSION } from "./usage-terms.js";
 import { BASE_COINS, getAllCoins as getAllCoinsLogic, getActiveCoins, escapeMarkup, formatPrice as formatPriceLogic, formatMarketCap as formatMarketCapLogic, formatChange as formatChangeLogic } from "./extension-logic.js";
 import { createMarketDataView, marketFreshness, MARKET_REQUEST, MARKET_UPDATED } from "./market-data.js";
 import { buildRadarPresentation, nextRadarExpiry, createRadarSeenState } from "./radar-ui.js";
+import { createPriceAlertsUI } from "./price-alerts-ui.js";
 
 const FALLBACK_ICON = "icons/icon32.png";
 const COINGECKO_SEARCH_URL =
@@ -40,12 +42,31 @@ const exclusivePanels     = [
   ])
 ].filter(Boolean);
 
+let termsReady = false;
+const termsCard = document.getElementById("terms-card");
+const trackerContent = document.getElementById("tracker-content");
+function showTermsState(accepted) {
+  const changed = termsReady !== accepted;
+  termsReady = accepted;
+  termsCard?.classList.toggle("hidden", accepted);
+  trackerContent?.classList.toggle("hidden", !accepted);
+  if (!accepted) marketView.setQuery(selectedCurrency, []);
+  else if (changed && preferencesLoaded) { renderSettingsList(); syncMarketQuery(); renderTable(); if (marketView.needsData) void fetchPrices(); }
+}
+document.getElementById("accept-terms")?.addEventListener("click", async () => {
+  const error = document.getElementById("terms-error");
+  try { await acceptTerms(); showTermsState(true); }
+  catch (failure) { if (error) error.textContent = failure.message; }
+});
+void readTerms().then(showTermsState);
+
 // ========= STATE =========
 let enabledCoinIds = BASE_COINS.map(c => c.id);
 let customCoins    = [];
 let deletedBaseIds = [];
 let coinOrder      = [];
 let selectedCurrency = "usd";
+let favoriteCoinId = null;
 let activePanelId  = null;
 let preferencesLoaded = false;
 let initialPreferenceChanges = {};
@@ -76,6 +97,7 @@ const radarSeen = createRadarSeenState({
   }
 });
 const marketView = createMarketDataView({ request: requestMarkets, onChange: renderTable });
+createPriceAlertsUI({ document, chrome, openOptions: () => setActivePanel("settings-panel") });
 
 function requestMarkets(currency, ids, force) {
   return new Promise((resolve, reject) => {
@@ -91,14 +113,14 @@ function requestMarkets(currency, ids, force) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender) => {
-  if (message?.type === MARKET_UPDATED && sender.id === chrome.runtime.id) {
+  if (termsReady && message?.type === MARKET_UPDATED && sender.id === chrome.runtime.id) {
     marketView.accept(message.snapshot);
   }
 });
 
 function syncMarketQuery() {
   const ids = getActiveCoins(getAllCoins(), enabledCoinIds).map(coin => coin.id);
-  marketView.setQuery(selectedCurrency, ids);
+  marketView.setQuery(selectedCurrency, termsReady ? ids : []);
 }
 
 function applyPreferences(values) {
@@ -107,6 +129,7 @@ function applyPreferences(values) {
   if ("deletedBaseIds" in values) deletedBaseIds = Array.isArray(values.deletedBaseIds) ? values.deletedBaseIds : [];
   if ("coinOrder" in values) coinOrder = Array.isArray(values.coinOrder) ? values.coinOrder : [];
   if ("selectedCurrency" in values) selectedCurrency = values.selectedCurrency === "eur" ? "eur" : "usd";
+  if ("favoriteCoinId" in values) favoriteCoinId = typeof values.favoriteCoinId === "string" ? values.favoriteCoinId : null;
   syncCoinOrderWithCurrentCoins();
   if (currencySelect) currencySelect.value = selectedCurrency;
   renderSettingsList();
@@ -116,10 +139,13 @@ function applyPreferences(values) {
 
 // Both surfaces observe the same preferences; a reorder doesn't fetch prices.
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local") { radarSeen.receive(changes); return; }
+  if (area === "local") {
+    if (changes[TERMS_KEY]) showTermsState(changes[TERMS_KEY].newValue === TERMS_VERSION);
+    radarSeen.receive(changes); return;
+  }
   if (area !== "sync") return;
   const values = Object.fromEntries(Object.entries(changes)
-    .filter(([key]) => ["enabledCoinIds", "customCoins", "deletedBaseIds", "coinOrder", "selectedCurrency"].includes(key))
+    .filter(([key]) => ["enabledCoinIds", "customCoins", "deletedBaseIds", "coinOrder", "selectedCurrency", "favoriteCoinId"].includes(key))
     .map(([key, change]) => [key, change.newValue]));
   if (!Object.keys(values).length) return;
   if (!preferencesLoaded) {
@@ -224,7 +250,8 @@ document.addEventListener("DOMContentLoaded", () => {
       customCoins: [],
       deletedBaseIds: [],
       coinOrder: [],
-      selectedCurrency: "usd"
+      selectedCurrency: "usd",
+      favoriteCoinId: null
     },
     (res) => {
       applyPreferences({ ...res, ...initialPreferenceChanges });
@@ -323,6 +350,7 @@ if (zmetricsXLink) {
 
 // ========= PRICE FETCHING =========
 function fetchPrices(force = false) {
+  if (!termsReady) return Promise.resolve();
   syncMarketQuery();
   const revision = ++radarLoadRevision;
   radarLoading = true;
@@ -337,6 +365,7 @@ function fetchPrices(force = false) {
 
 // ========= SEARCH COINS =========
 async function searchCoins(query) {
+  if (!termsReady) return;
   const revision = ++searchRevision;
   searchResults.innerHTML = `<div class="search-info">Searching…</div>`;
 
@@ -470,7 +499,8 @@ function removeCoin(id) {
   coinOrder      = coinOrder.filter(cid => cid !== id);
 
   chrome.storage.sync.set(
-    { ...(isBaseCoin ? { deletedBaseIds } : { customCoins }), enabledCoinIds, coinOrder },
+    { ...(isBaseCoin ? { deletedBaseIds } : { customCoins }), enabledCoinIds, coinOrder,
+      ...(favoriteCoinId === id ? { favoriteCoinId: null } : {}) },
     () => {
       syncCoinOrderWithCurrentCoins();
       if (currencySelect) {
@@ -485,6 +515,7 @@ function removeCoin(id) {
 
 // ========= RENDER MAIN TABLE =========
 function renderTable() {
+  if (!termsReady) return;
   list.innerHTML = "";
 
   const allCoins   = getAllCoins();
@@ -529,7 +560,7 @@ function renderTable() {
       <div class="cell-asset">
         <img class="coin-icon" src="${escapeMarkup(iconUrl)}" alt="${escapeMarkup(coin.symbol)}">
         <div class="coin-text">
-          <div class="coin-symbol">${escapeMarkup(coin.symbol)}</div>
+          <div class="coin-symbol">${escapeMarkup(coin.symbol)}${coin.id === favoriteCoinId ? '<span class="coin-favorite" role="img" aria-label="Favorite asset" title="Favorite asset">★</span>' : ""}</div>
         </div>
       </div>
 
@@ -731,6 +762,10 @@ function renderRadar() {
 
 // ========= RENDER SETTINGS LIST =========
 function renderSettingsList() {
+  if (!termsReady) return;
+  const focusedFavoriteId = settingsCoins.ownerDocument?.activeElement?.dataset.favoriteId;
+  const scrollTop = settingsCoins.scrollTop;
+  let restoreFavoriteFocus;
   settingsCoins.innerHTML = "";
 
   const allCoins = getAllCoins();
@@ -767,6 +802,28 @@ function renderSettingsList() {
     main.appendChild(text);
     wrapper.appendChild(main);
 
+    // A separate button, not nested in the checkbox label: starring must not
+    // accidentally uncheck an asset, start a drag or toggle another control.
+    const star = document.createElement("button");
+    const selected = coin.id === favoriteCoinId && enabledCoinIds.includes(coin.id);
+    star.type = "button";
+    star.className = "settings-favorite-btn";
+    star.dataset.favoriteId = coin.id;
+    star.textContent = selected ? "★" : "☆";
+    star.setAttribute("aria-pressed", String(selected));
+    star.setAttribute("aria-label", selected ? `Remove ${coin.symbol} as favorite` : `Set ${coin.symbol} as favorite for toolbar price${enabledCoinIds.includes(coin.id) ? "" : " and add to watchlist"}`);
+    star.title = selected ? "Remove favorite" : "Favorite for toolbar price";
+    star.addEventListener("mousedown", event => event.stopPropagation());
+    star.addEventListener("click", event => {
+      event.preventDefault(); event.stopPropagation();
+      const next = favoriteCoinId === coin.id ? null : coin.id;
+      chrome.storage.sync.set({ favoriteCoinId: next,
+        ...(next && !enabledCoinIds.includes(coin.id) ? { enabledCoinIds: [...enabledCoinIds, coin.id] } : {}) },
+        () => { void chrome.runtime.lastError; });
+    });
+    wrapper.appendChild(star);
+    if (focusedFavoriteId === coin.id) restoreFavoriteFocus = star;
+
     const controls = document.createElement("div");
     controls.className = "settings-coin-controls";
 
@@ -791,6 +848,8 @@ function renderSettingsList() {
     wrapper.appendChild(controls);
     settingsCoins.appendChild(wrapper);
   });
+  settingsCoins.scrollTop = scrollTop;
+  restoreFavoriteFocus?.focus({ preventScroll: true });
 }
 
 function onToggleCoin(e) {
@@ -804,7 +863,7 @@ function onToggleCoin(e) {
   }
 
   chrome.storage.sync.set(
-    { enabledCoinIds },
+    { enabledCoinIds, ...(!checked && favoriteCoinId === id ? { favoriteCoinId: null } : {}) },
     () => {
       syncMarketQuery();
       renderTable();
