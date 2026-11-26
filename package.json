@@ -1,6 +1,6 @@
 {
   "name": "zmetrics-extension",
-  "version": "1.5.1",
+  "version": "1.5.3",
   "private": true,
   "type": "module",
   "license": "UNLICENSED",
@@ -8,8 +8,8 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "test": "node --test zmetrics-extension.test.js background.test.js market-data.test.js popup.test.js radar-engine.test.js radar-ui.test.js favorite-badge.test.js price-alerts.test.js usage-terms.test.js scripts/build-release.test.js",
-    "test:coverage": "node --test --experimental-test-coverage zmetrics-extension.test.js background.test.js market-data.test.js popup.test.js radar-engine.test.js radar-ui.test.js favorite-badge.test.js price-alerts.test.js usage-terms.test.js scripts/build-release.test.js",
+    "test": "node --test zmetrics-extension.test.js background.test.js display-modes.test.js market-data.test.js sparkline.test.js price-columns.test.js popup.test.js radar-engine.test.js radar-ui.test.js favorite-badge.test.js price-alerts.test.js usage-terms.test.js scripts/build-release.test.js",
+    "test:coverage": "node --test --experimental-test-coverage zmetrics-extension.test.js background.test.js display-modes.test.js market-data.test.js sparkline.test.js price-columns.test.js popup.test.js radar-engine.test.js radar-ui.test.js favorite-badge.test.js price-alerts.test.js usage-terms.test.js scripts/build-release.test.js",
     "check": "node scripts/check-source.js",
     "build": "node scripts/build-release.js",
     "package": "node scripts/build-release.js --package",

@@ -1,22 +1,27 @@
-# ZMetrics v1.5.1 — Public Source Code for Transparency
+# ZMetrics v1.5.3
+
+## Source review branch
+
+Branch: `codex/release-1.5.3`. This contains the combined testing version,
+including the November 26 fixes, for source review ahead of the official release.
+The public `main` branch remains on 1.5.1. For the current feature scope and
+validation limits, use [RELEASE_1.5.3.md](docs/RELEASE_1.5.3.md).
 
 ## Release candidate
 
-This is the 1.5.1 source candidate, combining the validated 1.5.0 work and
-local, device-only Price Alerts. Use the header bell, or Options > Price alerts,
+This is the unpublished combined 1.5.3 candidate, including floating/side-panel
+display modes, seven-day USD sparklines, configurable price columns and 24-hour
+trading volume, plus the existing favorite, Radar and device-local Price Alerts.
+Use Columns to select/reorder metrics and the display button to dock/undock.
+Cold-start shortcuts now restore the saved mode through Chrome's interaction-aware
+storage callback. See [1.5.3 integration notes](docs/RELEASE_1.5.3.md) for validation
+and the remaining physical shortcut/platform checks.
+Use the header bell, or Options > Price alerts,
 to create up to ten active USD/EUR alerts. Checks run approximately every five
 minutes while Chrome runs and can miss brief between-check movements.
-See [the 1.5.1 release notes](docs/RELEASE_1.5.1.md) for included features and
+See [the 1.5.3 release notes](docs/RELEASE_1.5.3.md) for included features and
 publication status, and [the alert notes](docs/PRICE_ALERTS.md) for behavior and
-earlier QA evidence. This source snapshot matches the extension used in the English
-1.5.1 promotional video, including its real native Chrome notification. Source
-publication does not establish Chrome Web Store submission, approval or delivery.
-Check the [official Store listing](https://chromewebstore.google.com/detail/zmetrics/ipihfpalipjpdoboegoemfhfldcpdeke)
-for the currently installable version.
-
-Public repository: [ZMetricsGH/zmetrics-extension-source](https://github.com/ZMetricsGH/zmetrics-extension-source).
-The current owner account is ZMetricsGH; earlier copyright notices retain the
-owner's former GitHub name, VJMChatGPT.
+earlier QA evidence. Store approval and public availability are not yet confirmed.
 
 ## Base version
 
@@ -25,7 +30,7 @@ Copyright 2026 VJMChatGPT (ZMetrics). No general permission to reuse, modify,
 redistribute or commercialize project-owned source is granted. Third-party fonts
 retain SIL OFL 1.1; see COPYRIGHT.txt and THIRD_PARTY_NOTICES.md.
 
-The previous public-source snapshot contained 1.4.8, which
+The public-source repository inspected during preparation contains 1.4.8, which
 already included Smart Market Radar. The 1.5.0 base adds a synced favorite, native
 price badge/full quote tooltip, background freshness handling and provider/legal
 transparency. See CHANGELOG.md. Chrome 120+; Manifest V3.
@@ -56,7 +61,5 @@ normal prices remain usable with no favorite. Native alarms can be delayed by
 sleep/suspension; always check the tooltip's last quote timestamp.
 
 See docs/RELEASING.md for source/package correspondence and publication boundaries.
-The owner has authorized publishing this extension-only source before the Store
-release. The production package contains 26 files copied verbatim from this tree;
-the website, backend, private history and video recordings are excluded. No Store
-submission or approval is claimed.
+The owner authorized this source review branch ahead of Store release. Source
+publication does not establish Chrome Web Store submission, approval or delivery.

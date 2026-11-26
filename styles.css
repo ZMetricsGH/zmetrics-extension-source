@@ -71,6 +71,7 @@ html[data-zmetrics-surface="popup"], html[data-zmetrics-surface="popup"] body {
   height: auto;
 }
 html[data-zmetrics-surface="floating_window"] body { min-height: 100vh; }
+html[data-zmetrics-surface="floating_window"] .app { width: 680px; }
 
 /* MAIN PANEL */
 .app {
@@ -188,10 +189,12 @@ html[data-zmetrics-surface="floating_window"] body { min-height: 100vh; }
 }
 
 /* TABLE HEADER */
+.zm-table { width: 100%; }
 .zm-table-header {
   display: grid;
-  grid-template-columns: 1.1fr 1.1fr 1fr 0.8fr;
-  padding: 6px 10px;
+  grid-template-columns: var(--columns-grid);
+  column-gap: 4px;
+  padding: 6px;
   font-size: 11px;
   color: var(--text-secondary);
 }
@@ -206,11 +209,13 @@ html[data-zmetrics-surface="floating_window"] body { min-height: 100vh; }
 /* ROWS */
 .zm-row {
   display: grid;
-  grid-template-columns: 1.1fr 1.1fr 1fr 0.8fr;
+  min-height: 42px;
+  grid-template-columns: var(--columns-grid);
+  column-gap: 4px;
   align-items: center;
   background: var(--bg-row);
   border-radius: 12px;
-  padding: 8px 10px;
+  padding: 8px 6px;
   transition: background 0.15s ease, transform 0.1s, box-shadow 0.15s;
   font-size: 12px;
 }
@@ -255,6 +260,19 @@ html[data-zmetrics-surface="floating_window"] body { min-height: 100vh; }
 .cell-change.up   { color: var(--up); }
 .cell-change.down { color: var(--down); }
 .cell-change.flat { color: var(--text-secondary); }
+
+.cell-history { min-width: 0; text-align: right; }
+.zm-row .cell-history { height: 26px; display: flex; align-items: center; justify-content: flex-end; }
+.price-sparkline { display: block; width: 100%; height: 26px; overflow: hidden; }
+.price-sparkline path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.price-sparkline.up { color: var(--up); }
+.price-sparkline.down { color: var(--down); }
+.price-sparkline.flat, .sparkline-missing { color: var(--text-secondary); }
+.cell-asset, .coin-text, .cell-price, .cell-marketcap, .cell-change { min-width: 0; }
+.coin-symbol { max-width: 100%; overflow-wrap: anywhere; }
+.cell-asset { gap: 5px; }
+.coin-icon { width: 22px; height: 22px; flex-shrink: 0; }
+.cell-price { overflow-wrap: anywhere; }
 
 .zm-market-footer {
   display: flex;
@@ -810,21 +828,35 @@ html[data-zmetrics-surface="floating_window"] body { min-height: 100vh; }
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-/* Keep existing controls/data legible when the tracker is made very narrow. */
-@media (max-width: 360px) {
-  .zm-table-header, .zm-row {
-    grid-template-columns: 64px minmax(40px, 0.9fr) minmax(64px, 1.3fr) minmax(40px, 0.8fr);
-    column-gap: 4px;
-    padding-left: 6px;
-    padding-right: 6px;
-  }
-  .zm-row { font-size: 11px; }
-  .cell-asset { gap: 4px; }
-  .coin-icon { width: 20px; height: 20px; }
-  .coin-text { min-width: 0; }
-  .coin-symbol { max-width: 100%; flex-wrap: wrap; overflow-wrap: anywhere; gap: 2px; }
-  .cell-marketcap, .cell-price, .cell-change { min-width: 0; overflow-wrap: anywhere; }
-}
+/* Chosen columns never disappear at responsive breakpoints. */
+.prices-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 28px; margin-bottom: 2px; }
+.columns-button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-size: 11px; padding: 5px 2px 5px 6px; cursor: pointer; border-radius: 5px; }
+.columns-button svg { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; }
+.columns-button:hover, .columns-button[aria-expanded="true"] { color: var(--text-primary); }
+.columns-scroll-hint { margin-right: auto; font-size: 10px; color: var(--text-secondary); }
+.prices-scroll { min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: #424b62 transparent; border-radius: 8px; padding-bottom: 3px; }
+.prices-scroll::-webkit-scrollbar { height: 6px; }
+.prices-scroll::-webkit-scrollbar-thumb { background: #424b62; border-radius: 6px; }
+.prices-scroll .cell-asset { position: sticky; left: 0; z-index: 1; background: var(--bg-row); margin-left: -6px; padding-left: 6px; margin-right: -4px; padding-right: 4px; align-self: stretch; }
+.prices-scroll .zm-row:hover .cell-asset { background: var(--bg-row-hover); }
+.prices-scroll .zm-row:hover { transform: none; box-shadow: none; }
+.prices-scroll .zm-table-header .cell-asset { background: #0a0d1c; }
+.cell-heading, .cell-volume { text-align: right; font-variant-numeric: tabular-nums; }
+.prices-scroll .cell-price, .prices-scroll .cell-volume, .prices-scroll .cell-marketcap, .prices-scroll .cell-change { white-space: nowrap; overflow-wrap: normal; overflow: hidden; text-overflow: ellipsis; }
+.columns-popover { position: fixed; inset: auto; margin: 0; width: 262px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; padding: 12px; border: 1px solid #30374a; border-radius: 12px; background: #111522; color: var(--text-primary); box-shadow: 0 12px 40px #0009; font-size: 12px; }
+.columns-popover::backdrop { background: transparent; }
+.columns-popover-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 600; }
+#columns-reset { border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 10px; padding: 5px 0 5px 6px; cursor: pointer; }
+.column-option { display: flex; align-items: center; gap: 5px; min-height: 34px; }
+.column-label { display: flex; align-items: center; gap: 7px; flex: 1; cursor: pointer; }
+.column-label input { accent-color: var(--accent); margin: 0; }
+.column-drag { color: #80899d; cursor: grab; padding: 4px 2px; font-size: 16px; }
+.column-move { width: 24px; height: 26px; border: 0; border-radius: 5px; background: #1b2130; color: var(--text-secondary); cursor: pointer; }
+.column-move:hover:not(:disabled) { color: var(--text-primary); background: #283045; }
+.column-move:disabled { opacity: .3; cursor: default; }
+.columns-button:focus-visible, .column-move:focus-visible, #columns-reset:focus-visible, .prices-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#columns-error { color: var(--down); font-size: 11px; margin: 0; }
+#columns-error:not(:empty) { margin-top: 8px; }
 body.legal-page { width: auto; min-width: 0; max-width: 100%; margin: 0; }
 .legal-document { max-width: 760px; margin: 0 auto; padding: 24px; font-size: 16px; line-height: 1.65; color: #f5f5f8; }
 .legal-document h1 { font-size: 28px; }

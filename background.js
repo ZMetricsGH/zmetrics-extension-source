@@ -1,3 +1,4 @@
+import { createDisplayModes, DISPLAY_REQUEST } from "./display-modes.js";
 import { requireTerms, readTerms, TERMS_KEY } from "./usage-terms.js";
 // background.js - gestiona la ventana flotante de ZMetrics
 import { createMarketDataService, createMarketQuery, MARKET_REQUEST, MARKET_UPDATED } from "./market-data.js";
@@ -56,7 +57,7 @@ const priceAlerts = createPriceAlerts({
   notifications: chrome.notifications, loadMarkets: loadMarketsShared, termsAccepted: readTerms
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "sync") {
+  if (area === "sync" && Object.keys(changes).some(key => key !== "priceColumns")) {
     void favoriteBadge.settingsChanged(changes);
     void priceAlerts.check().catch(() => {});
   }
@@ -89,122 +90,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
-const OPEN_WINDOW_COMMAND = "open_window_popup";
-const WINDOW_ID_STORAGE_KEY = "zmetrics_floating_window_id";
-const windowStorage = chrome.storage.session || chrome.storage.local;
-
-let popupWindowId = null;
-let toggleOperation = Promise.resolve();
-
-function storageGet(defaults) {
-  return new Promise((resolve) => {
-    windowStorage.get(defaults, (result) => resolve(result || defaults));
-  });
-}
-
-function storageSet(values) {
-  return new Promise((resolve) => {
-    windowStorage.set(values, () => resolve());
-  });
-}
-
-function storageRemove(key) {
-  return new Promise((resolve) => {
-    windowStorage.remove(key, () => resolve());
-  });
-}
-
-async function getStoredPopupWindowId() {
-  if (popupWindowId !== null) return popupWindowId;
-
-  const stored = await storageGet({ [WINDOW_ID_STORAGE_KEY]: null });
-  const storedId = stored[WINDOW_ID_STORAGE_KEY];
-  if (Number.isInteger(storedId)) {
-    popupWindowId = storedId;
-    return storedId;
-  }
-
-  return null;
-}
-
-async function clearPopupWindowId() {
-  popupWindowId = null;
-  await storageRemove(WINDOW_ID_STORAGE_KEY);
-}
-
-async function rememberPopupWindowId(windowId) {
-  popupWindowId = windowId;
-  await storageSet({ [WINDOW_ID_STORAGE_KEY]: windowId });
-}
-
-async function findExistingPopupWindowId() {
-  const candidateId = await getStoredPopupWindowId();
-  if (candidateId === null) return null;
-
-  try {
-    const window = await chrome.windows.get(candidateId);
-    if (window?.type === "popup") return candidateId;
-  } catch {
-    // The stored window was closed or is no longer available.
-  }
-
-  await clearPopupWindowId();
-  return null;
-}
-
-async function togglePopupWindow() {
-  const existingWindowId = await findExistingPopupWindowId();
-
-  if (existingWindowId !== null) {
-    await chrome.windows.remove(existingWindowId);
-    await clearPopupWindowId();
-    return;
-  }
-
-  const newWindow = await chrome.windows.create({
-    url: "window.html",
-    type: "popup",
-    width: 380,
-    height: 460,
-    focused: true,
-    left: 1200,
-    top: 120
-  });
-
-  if (typeof newWindow?.id === "number") {
-    await rememberPopupWindowId(newWindow.id);
-  }
-}
-
-chrome.windows.onRemoved.addListener((windowId) => {
-  if (windowId === popupWindowId) {
-    void clearPopupWindowId();
-  }
+const displayModes = createDisplayModes(chrome);
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === "open_window_popup") return displayModes.command(tab);
 });
-
-chrome.commands.onCommand.addListener(async (command) => {
-  if (command !== OPEN_WINDOW_COMMAND) return;
-
-  toggleOperation = toggleOperation
-    .then(() => togglePopupWindow())
-    .catch(() => {});
-  await toggleOperation;
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id || message?.type !== DISPLAY_REQUEST) return;
+  // Only the shared extension document owns display controls; never web content.
+  if (!sender.url || new URL(sender.url).pathname !== "/window.html") return;
+  const operation = message.action === "context" ? displayModes.context(sender, message.mode, message.ownWindowId, message.ownDocumentId, message.visible)
+    : message.action === "switch" ? displayModes.switchMode(message, sender) : Promise.resolve({ error: "Unknown display action." });
+  operation.then(sendResponse, () => sendResponse({ error: "Could not change display. Try again." }));
+  return true;
 });
-
-chrome.notifications?.onClicked.addListener(id => {
-  toggleOperation = toggleOperation.catch(() => {}).then(async () => {
-    if (!await priceAlerts.notificationIsKnown(id)) return;
-    const existing = await findExistingPopupWindowId();
-    if (existing !== null) {
-      await chrome.windows.update(existing, { focused: true });
-      // Own extension view only. No page content or browsing URLs are read.
-      const window = await chrome.windows.get(existing, { populate: true });
-      const tab = window.tabs?.[0];
-      if (tab?.id !== undefined) await chrome.tabs.update(tab.id, { url: chrome.runtime.getURL("window.html#alerts") });
-    } else {
-      const created = await chrome.windows.create({ url: "window.html#alerts", type: "popup", width: 400, height: 620, focused: true });
-      if (Number.isInteger(created?.id)) await rememberPopupWindowId(created.id);
-    }
-    await chrome.notifications.clear(id);
-  }).catch(() => {});
+chrome.notifications?.onClicked.addListener(async id => {
+  if (!await priceAlerts.notificationIsKnown(id)) return;
+  const result = await displayModes.openAlerts();
+  if (result.ok) await chrome.notifications.clear(id);
 });

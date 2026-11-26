@@ -5,27 +5,6 @@ permissions, privacy reconciliation, verification and publication status. The
 procedure below is retained as historical 1.5.0 evidence, not a statement that
 1.5.1 is approved or that its new notifications permission was tested in 1.5.0.
 
-## Current 1.5.1 source publication
-
-The owner explicitly authorized publishing the 1.5.1 extension source before the
-official Store release. Earlier instructions to withhold the public snapshot are
-historical and superseded for source publication. Store approval and delivery
-remain separate and are not claimed by a GitHub update.
-
-Export SOURCE_FILES only, without private Git history. In a fresh extension-only
-checkout run `npm run check:source`, `npm test`, `npm run package` and
-`npm run verify`. Build an independent export and compare all 26 payload hashes
-and the deterministic ZIP SHA-256. The package must match the candidate used for
-the English 1.5.1 video. Keep the generated ZIP, FILES.sha256, SOURCE.sha256,
-SHA256SUMS and release.json for the official Store submission. Generated output
-stays outside the source tree committed to GitHub.
-
-Public source: https://github.com/ZMetricsGH/zmetrics-extension-source.
-Update main without rewriting its earlier public history. The prior 1.4.8 Store
-verification applies only to that historical snapshot. After Store approval,
-compare the signed delivered payload to the new FILES.sha256 before claiming
-verified delivery of 1.5.1. Follow RELEASE_1.5.1.md for outstanding Store checks.
-
 ## Historical 1.5.0 procedure
 
 1. Export only SOURCE_FILES to a fresh extension-only source directory. Keep

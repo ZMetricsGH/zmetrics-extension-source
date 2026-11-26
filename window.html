@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <title>ZMetrics - Window</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="display-mode.css">
 </head>
 
 <body>
@@ -30,11 +32,17 @@
       </div>
 
       <div class="zm-header-actions">
+        <button id="display-mode-btn" type="button" aria-label="Dock to side panel" title="Dock to side panel">
+          <svg data-dock-icon width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M6 12h6m-3-3 3 3-3 3"/></svg>
+          <svg data-float-icon class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="8" y="8" width="13" height="12" rx="2"/><path d="M5 16H3V4h14v2M8 12h13"/></svg>
+        </button>
         <button id="alerts-btn" type="button" aria-label="Open price alerts" title="Price alerts"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button>
         <button id="refresh-btn">↻</button>
         <button id="settings-btn">⚙</button>
       </div>
     </div>
+
+    <p id="display-mode-status" role="status" aria-live="polite"></p>
 
     <!-- SETTINGS PANEL -->
     <div id="settings-panel" class="settings-panel panel-surface hidden" data-exclusive-panel>
@@ -110,7 +118,7 @@
           Change shortcut in Chrome…
         </button>
         <div class="shortcut-hint">
-          This opens Chrome’s extension shortcut settings so you can choose the key combo to toggle the floating window.
+          This opens Chrome’s extension shortcut settings so you can choose the key combo to open or close your preferred ZMetrics display.
         </div>
       </div>
 
@@ -130,14 +138,23 @@
     </div>
 
     <!-- TABLE -->
-    <div class="zm-table">
-      <div class="zm-table-header">
-        <div>Asset</div>
-        <div>Market Cap</div>
-        <div>Price</div>
-        <div>24h %</div>
+    <div class="prices-toolbar">
+      <span id="columns-scroll-hint" class="columns-scroll-hint" hidden>Scroll for more →</span>
+      <button id="columns-button" class="columns-button" type="button" popovertarget="columns-popover" aria-haspopup="dialog" aria-expanded="false">
+        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 12h12M5 2v4M11 10v4" /></svg>
+        Columns
+      </button>
+    </div>
+    <div id="columns-popover" class="columns-popover" popover role="dialog" aria-label="Price columns">
+      <div class="columns-popover-heading"><span>Columns</span><button id="columns-reset" type="button">Reset to default</button></div>
+      <div id="columns-list"></div>
+      <p id="columns-error" role="status"></p>
+    </div>
+    <div id="prices-scroll" class="prices-scroll" role="region" aria-label="Prices table. Scroll horizontally for more columns." tabindex="-1">
+      <div id="prices-table" class="zm-table">
+        <div id="prices-header" class="zm-table-header"></div>
+        <div id="coins-list" class="zm-table-body"></div>
       </div>
-      <div id="coins-list" class="zm-table-body"></div>
     </div>
 
     <div class="zm-market-footer">
@@ -174,5 +191,6 @@
   </div>
 
   <script type="module" src="popup.js"></script>
+  <script type="module" src="display-mode-ui.js"></script>
 </body>
 </html>

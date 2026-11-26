@@ -1,6 +1,8 @@
 import { readTerms, acceptTerms, TERMS_KEY, TERMS_VERSION } from "./usage-terms.js";
-import { BASE_COINS, getAllCoins as getAllCoinsLogic, getActiveCoins, escapeMarkup, formatPrice as formatPriceLogic, formatMarketCap as formatMarketCapLogic, formatChange as formatChangeLogic } from "./extension-logic.js";
+import { BASE_COINS, getAllCoins as getAllCoinsLogic, getActiveCoins, escapeMarkup } from "./extension-logic.js";
 import { createMarketDataView, marketFreshness, MARKET_REQUEST, MARKET_UPDATED } from "./market-data.js";
+import { COLUMN_KEY, normalizeColumns, columnLayout, metricMarkup } from "./price-columns.js";
+import { createColumnsUI } from "./price-columns-ui.js";
 import { buildRadarPresentation, nextRadarExpiry, createRadarSeenState } from "./radar-ui.js";
 import { createPriceAlertsUI } from "./price-alerts-ui.js";
 
@@ -67,6 +69,7 @@ let deletedBaseIds = [];
 let coinOrder      = [];
 let selectedCurrency = "usd";
 let favoriteCoinId = null;
+let priceColumns = normalizeColumns();
 let activePanelId  = null;
 let preferencesLoaded = false;
 let initialPreferenceChanges = {};
@@ -98,6 +101,16 @@ const radarSeen = createRadarSeenState({
 });
 const marketView = createMarketDataView({ request: requestMarkets, onChange: renderTable });
 createPriceAlertsUI({ document, chrome, openOptions: () => setActivePanel("settings-panel") });
+const columnsUI = createColumnsUI({ document, onChange: next => {
+  const previous = priceColumns;
+  applyPreferences({ [COLUMN_KEY]: next });
+  return new Promise((resolve, reject) => chrome.storage.sync.set({ [COLUMN_KEY]: next }, () => {
+    if (chrome.runtime.lastError) {
+      applyPreferences({ [COLUMN_KEY]: previous });
+      reject(new Error("Columns unavailable"));
+    } else resolve();
+  }));
+}});
 
 function requestMarkets(currency, ids, force) {
   return new Promise((resolve, reject) => {
@@ -130,6 +143,7 @@ function applyPreferences(values) {
   if ("coinOrder" in values) coinOrder = Array.isArray(values.coinOrder) ? values.coinOrder : [];
   if ("selectedCurrency" in values) selectedCurrency = values.selectedCurrency === "eur" ? "eur" : "usd";
   if ("favoriteCoinId" in values) favoriteCoinId = typeof values.favoriteCoinId === "string" ? values.favoriteCoinId : null;
+  if (COLUMN_KEY in values) { priceColumns = normalizeColumns(values[COLUMN_KEY]); columnsUI.update(priceColumns); }
   syncCoinOrderWithCurrentCoins();
   if (currencySelect) currencySelect.value = selectedCurrency;
   renderSettingsList();
@@ -145,7 +159,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
   if (area !== "sync") return;
   const values = Object.fromEntries(Object.entries(changes)
-    .filter(([key]) => ["enabledCoinIds", "customCoins", "deletedBaseIds", "coinOrder", "selectedCurrency", "favoriteCoinId"].includes(key))
+    .filter(([key]) => ["enabledCoinIds", "customCoins", "deletedBaseIds", "coinOrder", "selectedCurrency", "favoriteCoinId", COLUMN_KEY].includes(key))
     .map(([key, change]) => [key, change.newValue]));
   if (!Object.keys(values).length) return;
   if (!preferencesLoaded) {
@@ -243,6 +257,10 @@ function togglePanel(panelId) {
 }
 
 // ========= INIT =========
+const marketDocument = document;
+marketDocument.addEventListener("visibilitychange", () => {
+  if (marketDocument.visibilityState === "visible" && termsReady && preferencesLoaded) void fetchPrices();
+});
 document.addEventListener("DOMContentLoaded", () => {
   chrome.storage.sync.get(
     {
@@ -251,14 +269,15 @@ document.addEventListener("DOMContentLoaded", () => {
       deletedBaseIds: [],
       coinOrder: [],
       selectedCurrency: "usd",
-      favoriteCoinId: null
+      favoriteCoinId: null,
+      [COLUMN_KEY]: null
     },
     (res) => {
       applyPreferences({ ...res, ...initialPreferenceChanges });
       initialPreferenceChanges = {};
       preferencesLoaded = true;
       fetchPrices();
-      setInterval(() => fetchPrices(), 60000);
+      setInterval(() => { if (marketDocument.visibilityState !== "hidden") void fetchPrices(); }, 60000);
 
       if (shortcutDisplay && chrome.commands && chrome.commands.getAll) {
         chrome.commands.getAll((commands) => {
@@ -381,7 +400,7 @@ async function searchCoins(query) {
 
     if (results.length === 0) {
       searchResults.innerHTML =
-        `<div class="search-info">No coins found for "${query}".</div>`;
+        `<div class="search-info">No coins found for "${escapeMarkup(query)}".</div>`;
       return;
     }
 
@@ -514,13 +533,42 @@ function removeCoin(id) {
 }
 
 // ========= RENDER MAIN TABLE =========
+let lastTableSignature = null;
+const priceScroller = document.getElementById("prices-scroll");
+function updateTableScroll() {
+  if (!priceScroller) return;
+  const overflow = priceScroller.scrollWidth > priceScroller.clientWidth + 1;
+  priceScroller.tabIndex = overflow ? 0 : -1;
+  const hint = document.getElementById("columns-scroll-hint");
+  if (hint) {
+    hint.hidden = !overflow;
+    hint.textContent = priceScroller.scrollLeft > 1 ? "← Scroll for more" : "Scroll for more →";
+  }
+}
+priceScroller?.addEventListener("scroll", updateTableScroll, { passive: true });
+if (priceScroller && document.defaultView?.ResizeObserver) new document.defaultView.ResizeObserver(updateTableScroll).observe(priceScroller);
 function renderTable() {
   if (!termsReady) return;
-  list.innerHTML = "";
 
   const allCoins   = getAllCoins();
   const activeList = getActiveCoins(allCoins, enabledCoinIds);
   renderRadar();
+  const layout = columnLayout(priceColumns);
+  const signature = JSON.stringify([selectedCurrency, favoriteCoinId, activeList, priceColumns,
+    activeList.map(coin => {
+      const m = marketView.snapshot?.markets[coin.id];
+      return [m?.image, ...layout.metrics.map(metric => m?.[metric.id])];
+    }), Boolean(marketView.error)]);
+  const tableChanged = signature !== lastTableSignature;
+  lastTableSignature = signature;
+  if (tableChanged) {
+    list.innerHTML = "";
+    const table = document.getElementById("prices-table");
+    if (table) { table.style.setProperty("--columns-grid", layout.grid); table.style.minWidth = `${layout.minWidth}px`; }
+    const header = document.getElementById("prices-header");
+    if (header) header.innerHTML = '<div class="cell-asset">Asset</div>' + layout.metrics.map(metric =>
+      `<div class="${metric.id === "history7d" ? "cell-history" : "cell-heading"}" title="${metric.id === "history7d" ? "7-day price history in USD" : metric.label}">${metric.header}</div>`).join("");
+  }
 
   if (activeList.length === 0) {
     list.innerHTML =
@@ -536,23 +584,11 @@ function renderTable() {
     return;
   }
 
-  activeList.forEach((coin) => {
+  if (tableChanged) activeList.forEach((coin) => {
     const m = snapshot?.markets[coin.id];
-    const price  = m?.price ?? null;
-    const mcap   = m?.marketCap ?? null;
-    const change = m?.change24h ?? null;
 
     const row = document.createElement("div");
     row.className = "zm-row";
-
-    const direction =
-      typeof change === "number"
-        ? change > 0
-          ? "up"
-          : change < 0
-          ? "down"
-          : "flat"
-        : "flat";
 
     const iconUrl = (coin.icon || m?.image || FALLBACK_ICON);
 
@@ -564,21 +600,12 @@ function renderTable() {
         </div>
       </div>
 
-      <div class="cell-marketcap">
-        ${mcap != null ? formatMarketCap(mcap) : "-"}
-      </div>
-
-      <div class="cell-price">
-        ${price != null ? formatPrice(price) : "-"}
-      </div>
-
-      <div class="cell-change ${direction}">
-        ${formatChange(change)}
-      </div>
+      ${layout.metrics.map(metric => metricMarkup(metric.id, m, selectedCurrency)).join("")}
     `;
 
     list.appendChild(row);
   });
+  if (tableChanged) updateTableScroll();
 
   const updatedAt = marketFreshness(snapshot, activeList.map(coin => coin.id));
   time.textContent = marketView.error
@@ -870,17 +897,4 @@ function onToggleCoin(e) {
       if (marketView.needsData) void fetchPrices();
     }
   );
-}
-
-// ========= FORMAT HELPERS =========
-function formatPrice(value) {
-  return formatPriceLogic(value, selectedCurrency);
-}
-
-function formatMarketCap(value) {
-  return formatMarketCapLogic(value, selectedCurrency);
-}
-
-function formatChange(change) {
-  return formatChangeLogic(change);
 }

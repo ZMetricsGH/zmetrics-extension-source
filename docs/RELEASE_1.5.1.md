@@ -116,29 +116,16 @@ Suggested Store update text:
 
 ## Publication and video
 
-The owner has explicitly authorized updating the public extension-only repository
-to this 1.5.1 candidate before the official Store release. This supersedes the
-earlier source-publication hold; it does not establish Store submission or approval.
-The public source contains the same 26 production files as the local candidate
-used in the English promotional video. Private repository history, website,
-backend, recordings and browser profiles are excluded.
-
-Complete the native
+The owner requested a public 1.5.1 update. This authorizes release preparation;
+there is no completed Store submission or approval to report. Complete the native
 checks and policy reconciliation, upload this verified ZIP to the existing item,
 review and submit through the publisher account. If approval is required, wait
 for it and verify delivery before announcing public availability.
 
-The public source may be inspected and built ahead of Store availability. Preserve
-the package checksums for the official upload and compare the signed delivered
-payload after approval. Source publication alone is not evidence that Store users
-already have 1.5.1. No research/private repository history is pushed to the public
-source repository; its previous 1.4.8 snapshot remains in its Git history.
-
-During promotional capture, the unmodified 1.5.1 candidate displayed an actual
-Windows/Chrome toast over a Wikipedia browsing page with the extension popup
-closed. The provider boundary supplied synthetic example prices; the alert engine
-and native notification were real. This adds evidence for toast appearance on
-Windows, not for live-market delivery, macOS, notification clicks or Store upgrade.
+Prepare the matching source snapshot locally now. Publish the corresponding
+extension-only source/release/checksums after confirming Store delivery so the
+public current version and the installable version agree. No research/private
+repository history should be pushed to the public-source repository.
 
 For the promotional video, use version 1.5.1 and real product recordings. Favorite
 selection and toolbar price form one scene; watchlist adding is a separate scene.

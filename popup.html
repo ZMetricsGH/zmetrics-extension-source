@@ -130,14 +130,23 @@
     </div>
 
     <!-- TABLE -->
-    <div class="zm-table">
-      <div class="zm-table-header">
-        <div>Asset</div>
-        <div>Market Cap</div>
-        <div>Price</div>
-        <div>24h %</div>
+    <div class="prices-toolbar">
+      <span id="columns-scroll-hint" class="columns-scroll-hint" hidden>Scroll for more →</span>
+      <button id="columns-button" class="columns-button" type="button" popovertarget="columns-popover" aria-haspopup="dialog" aria-expanded="false">
+        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 12h12M5 2v4M11 10v4" /></svg>
+        Columns
+      </button>
+    </div>
+    <div id="columns-popover" class="columns-popover" popover role="dialog" aria-label="Price columns">
+      <div class="columns-popover-heading"><span>Columns</span><button id="columns-reset" type="button">Reset to default</button></div>
+      <div id="columns-list"></div>
+      <p id="columns-error" role="status"></p>
+    </div>
+    <div id="prices-scroll" class="prices-scroll" role="region" aria-label="Prices table. Scroll horizontally for more columns." tabindex="-1">
+      <div id="prices-table" class="zm-table">
+        <div id="prices-header" class="zm-table-header"></div>
+        <div id="coins-list" class="zm-table-body"></div>
       </div>
-      <div id="coins-list" class="zm-table-body"></div>
     </div>
 
     <div class="zm-market-footer">

@@ -1,13 +1,9 @@
-# Price Alerts - implementation and historical validation
+# Price Alerts - private feature branch
 
 Current release preparation: see `RELEASE_1.5.1.md`. The version is now 1.5.1 in
 the release branch at the owner's request. The unchanged-version/private-package
 statements below describe the earlier Price Alerts development snapshot and its
-executed evidence, not the 1.5.1 artifact. The owner has since authorized public
-1.5.1 source publication before the Store release; the earlier hold below is
-historical. Store availability is not confirmed. Real Windows toast appearance
-was subsequently recorded for the English 1.5.1 promotional video using synthetic
-provider example prices and the unmodified extension. See RELEASE_1.5.1.md.
+executed evidence, not the 1.5.1 artifact. Public availability is not confirmed.
 
 Base: private validated 1.5.0 candidate `c75280539ec5313563546041c1b182c07b4b6db3`.
 Production manifest/package versions remain 1.5.0. This branch is NOT a released

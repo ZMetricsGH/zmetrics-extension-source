@@ -1,3 +1,4 @@
+import { extractHistory } from "./sparkline.js";
 // Shared provider boundary. Missing/invalid numbers stay null, never become zero.
 const MARKETS_URL = "https://api.coingecko.com/api/v3/coins/markets";
 export const BTC_BENCHMARK_ID = "bitcoin";
@@ -37,7 +38,8 @@ export function normalizeMarkets(markets, query, fetchedAt, requestOrder = fetch
         // Prefer the change in the requested quote currency (not the USD fallback).
         change24h: finite(market.price_change_percentage_24h_in_currency) ??
           finite(market.price_change_percentage_24h),
-        volume24h: finite(market.total_volume),
+        volume24h: Number.isFinite(market.total_volume) && market.total_volume >= 0 ? market.total_volume : null,
+        history7d: extractHistory(market.sparkline_in_7d?.price),
         updatedAt: Number.isFinite(updatedAt) ? Math.min(updatedAt, fetchedAt) : null,
         // Alerts must reject future timestamps instead of using the display clamp.
         providerUpdatedAt: Number.isFinite(updatedAt) ? updatedAt : null
@@ -109,7 +111,7 @@ export function createMarketDataService({
         try {
           const params = new URLSearchParams({
             vs_currency: query.currency, ids: query.ids.join(","),
-            price_change_percentage: "24h", per_page: "250"
+            price_change_percentage: "24h", per_page: "250", sparkline: "true"
           });
           const response = await fetchImpl(`${MARKETS_URL}?${params}`, { signal: controller.signal });
           if (!response.ok) {

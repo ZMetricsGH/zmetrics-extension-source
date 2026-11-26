@@ -14,7 +14,7 @@ class Element {
     this.id = id;
     this.children = [];
     this.dataset = {};
-    this.style = {};
+    this.style = { setProperty(key, value) { this[key] = value; } };
     this.rect = { top: 350, bottom: 360, right: 380, width: 270, height: 68 };
     this.listeners = new Map();
     this.textContent = "";
@@ -27,7 +27,10 @@ class Element {
   }
   set innerHTML(value) { this.html = value; this.children = []; }
   get innerHTML() { return this.html || ""; }
-  appendChild(child) { this.children.push(child); }
+  appendChild(child) {
+    if (child.parentNode) child.parentNode.children = child.parentNode.children.filter(node => node !== child);
+    child.parentNode = this; this.children.push(child);
+  }
   querySelectorAll(selector) { return this.children.filter(child => `.${child.className}` === selector); }
   addEventListener(name, listener) {
     const listeners = this.listeners.get(name) || [];
@@ -52,6 +55,8 @@ function makeDocument() {
     "shortcut-display", "shortcut-change-btn", "currency-select", "zmetrics-x-link",
     "radar", "radar-message", "radar-feature", "radar-more", "radar-more-label", "radar-extra", "radar-note", "radar-context",
     "radar-toggle", "radar-content", "radar-new"
+    , "prices-table", "prices-header", "prices-scroll", "columns-scroll-hint",
+    "columns-list", "columns-popover", "columns-button", "columns-reset", "columns-error"
   ].map(id => [id, new Element(id)]));
   elements.get("radar-toggle").setAttribute("aria-expanded", "false");
   const root = new Element();
@@ -122,7 +127,7 @@ test("real popup and floating-window module synchronizes prices, currency and pr
   const messages = [], changes = [], writes = [], polls = [], searches = [];
   const preferences = {};
   const localPreferences = { zmetrics_terms_accepted_version: "1.5" }, openedTabs = [];
-  let marketRequests = 0;
+  let marketRequests = 0, marketRPCs = 0;
   const marketUrls = [];
   let failPrices = false;
   let clock = Date.parse("2026-10-08T10:01:00Z");
@@ -143,7 +148,8 @@ test("real popup and floating-window module synchronizes prices, currency and pr
       const query = new URL(url).searchParams;
       const price = query.get("vs_currency") === "eur" ? 90 : 100;
       return { ok: true, json: async () => query.get("ids").split(",").map(id => ({
-        id, current_price: price, market_cap: 1000000,
+        id, current_price: price, market_cap: 1000000, total_volume: query.get("vs_currency") === "eur" ? 850000000 : 950000000,
+        sparkline_in_7d: { price: id === "ethereum" ? [110, 105, 100] : [90, 95, 100] },
         price_change_percentage_24h: 3, price_change_percentage_24h_in_currency: marketChanges[id] ?? -2,
         last_updated: new Date(quoteTime).toISOString()
       })) };
@@ -154,6 +160,7 @@ test("real popup and floating-window module synchronizes prices, currency and pr
     runtime: {
       id: "test-extension", onMessage: { addListener: listener => messages.push(listener) },
       sendMessage(message, callback) {
+        marketRPCs++;
         assert.equal(message.type, MARKET_REQUEST);
         service.load(message.currency, message.ids, message.force)
           .then(snapshot => callback({ snapshot }), () => callback({ error: "Market data unavailable" }));
@@ -212,6 +219,16 @@ test("real popup and floating-window module synchronizes prices, currency and pr
     assert.equal(floating.elements.get("radar").dataset.state, "quiet");
   });
 
+  await t.test("hidden retained views do not poll; reopening refreshes through the shared worker", async () => {
+    popup.visibilityState = "hidden";
+    const before = marketRPCs;
+    polls[0](); await flush();
+    assert.equal(marketRPCs, before);
+    popup.visibilityState = "visible"; popup.dispatch("visibilitychange"); await flush();
+    assert.equal(marketRPCs, before + 1);
+    assert.equal(marketRequests, 1, "reopening a fresh view reuses the worker cache");
+  });
+
   await t.test("reordering syncs without fetching or refreshing the timestamp", async () => {
     const timestamp = popup.elements.get("update-time").textContent;
     assert.equal(timestamp, "Updated: " + new Date(providerTime).toLocaleTimeString());
@@ -236,6 +253,43 @@ test("real popup and floating-window module synchronizes prices, currency and pr
     assert.equal(floating.elements.get("currency-select").value, "eur");
     assert.match(table(popup), /€90\.00/);
     assert.equal(table(popup), table(floating));
+  });
+
+  await t.test("both surfaces render default/custom history independently of 24h and label USD history after currency changes", () => {
+    for (const document of [popup, floating]) {
+      assert.match(table(document), /price-sparkline up/);
+      assert.match(table(document), /price-sparkline down/);
+      assert.match(table(document), /USD price history/);
+      assert.match(table(document), /€90\.00/);
+    }
+    assert.ok(marketUrls.every(url => new URL(url).searchParams.get("sparkline") === "true"));
+  });
+
+  await t.test("columns save only their own Sync key, update both surfaces, reopen consistently and never refetch", async () => {
+    const before = marketRequests;
+    const volumeRow = popup.elements.get("columns-list").children.find(row => row.dataset.column === "volume24h");
+    const toggle = volumeRow.children[1].children[0];
+    toggle.checked = true; toggle.dispatch("change"); await flush();
+    assert.deepEqual(Object.keys(writes.at(-1)), ["priceColumns"]);
+    assert.match(table(popup), /cell-volume">€850.00M/);
+    assert.equal(table(popup), table(floating));
+    const minimal = { version: 1, order: ["volume24h", "price", "history7d", "marketCap", "change24h"], visible: ["price", "volume24h"] };
+    chrome.storage.sync.set({ priceColumns: minimal }); await flush();
+    for (const document of [popup, floating]) {
+      assert.doesNotMatch(table(document), /price-sparkline|cell-marketcap|cell-change/);
+      assert.ok(table(document).indexOf("cell-asset") < table(document).indexOf("cell-volume"));
+      assert.ok(table(document).indexOf("cell-volume") < table(document).indexOf("cell-price"));
+    }
+    const reopened = makeDocument(); globalThis.document = reopened;
+    await import("./popup.js?columns-reopened"); reopened.ready(); await flush();
+    assert.equal(table(reopened), table(popup));
+    chrome.storage.sync.set({ priceColumns: { version: 1, order: [], visible: [] } }); await flush();
+    assert.match(table(popup), /cell-asset/);
+    assert.doesNotMatch(table(popup), /cell-price|cell-history|cell-volume/);
+    chrome.storage.sync.set({ priceColumns: { version: 999 } }); await flush();
+    assert.match(table(popup), /price-sparkline/);
+    assert.doesNotMatch(table(popup), /cell-volume/);
+    assert.equal(marketRequests, before);
   });
 
   await t.test("favorite stars select one asset, switch, toggle off, persist across views and do not refetch a cached watchlist", async () => {
@@ -313,6 +367,7 @@ test("real popup and floating-window module synchronizes prices, currency and pr
     await flush();
     assert.equal(marketRequests, before + 1);
     assert.match(table(popup), /coin-symbol">NEW/);
+    assert.match(popup.elements.get("coins-list").children.at(-1).innerHTML, /price-sparkline up/);
     assert.equal(table(popup), table(floating));
     assert.equal(checkbox(floating, "new-coin").checked, true);
   });
@@ -491,6 +546,18 @@ test("real popup and floating-window module synchronizes prices, currency and pr
     floating.elements.get("refresh-btn").click();
     await flush();
     assert.equal(popup.elements.get("radar").dataset.state, "observations");
+  });
+
+  await t.test("search empty-state treats entered markup as plain text", async () => {
+    const query = '<img src=x onerror="alert(1)">';
+    popup.elements.get("search-input").value = query;
+    popup.elements.get("search-btn").click();
+    searches.at(-1).resolve({ ok: true, json: async () => ({ coins: [] }) });
+    await flush();
+    const html = popup.elements.get("search-results").innerHTML;
+    assert.match(html, /&lt;img/);
+    assert.match(html, /&quot;alert\(1\)&quot;/);
+    assert.doesNotMatch(html, /<img/);
   });
 
   await t.test("an empty watchlist stays empty during polls and stale broadcasts", async () => {

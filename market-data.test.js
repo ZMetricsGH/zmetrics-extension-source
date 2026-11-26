@@ -29,7 +29,7 @@ test("normalization preserves signs, zeroes, quote-currency changes and provider
   }, null, {}, { id: "unrequested", current_price: 20 }], createMarketQuery("eur", ["bitcoin"]), Date.parse("2026-10-08T10:01:00Z"));
   assert.deepEqual(snapshot.markets.bitcoin, {
     id: "bitcoin", image: "https://assets.coingecko.com/bitcoin.png", price: 0, marketCap: 12, volume24h: 0, change24h: -2.3,
-    updatedAt: Date.parse("2026-10-08T10:00:00Z"), providerUpdatedAt: Date.parse("2026-10-08T10:00:00Z")
+    history7d: null, updatedAt: Date.parse("2026-10-08T10:00:00Z"), providerUpdatedAt: Date.parse("2026-10-08T10:00:00Z")
   });
   assert.deepEqual(Object.keys(snapshot.markets), ["bitcoin"]);
   assert.equal(snapshot.currency, "eur");
@@ -43,7 +43,7 @@ test("normalization never turns missing or nonfinite data into zero; handles inv
       price_change_percentage_24h_in_currency: NaN, price_change_percentage_24h: -3, last_updated: "bad" },
     { id: "b", last_updated: "2026-10-08T11:00:00Z" }
   ], query, 1000);
-  assert.deepEqual(snapshot.markets.a, { id: "a", image: null, price: null, marketCap: null, volume24h: null, change24h: -3, updatedAt: null, providerUpdatedAt: null });
+  assert.deepEqual(snapshot.markets.a, { id: "a", image: null, price: null, marketCap: null, volume24h: null, change24h: -3, history7d: null, updatedAt: null, providerUpdatedAt: null });
   assert.equal(snapshot.markets.b.updatedAt, 1000);
   assert.equal(snapshot.markets.b.change24h, null);
   assert.throws(() => normalizeMarkets({ error: "rate limit" }, query, 1000), /Invalid market response/);

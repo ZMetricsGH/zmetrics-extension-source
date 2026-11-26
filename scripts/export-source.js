@@ -1,12 +1,12 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile, realpath } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SOURCE_FILES } from "./release-files.js";
-import { SOURCE_ROOT, safeRead, isAllowedOutput, validateInputs, listFiles } from "./build-release.js";
+import { SOURCE_ROOT, safeRead, isAllowedOutput, canonicalOutput, validateInputs, listFiles } from "./build-release.js";
 
 export async function exportSource(output) {
-  output = resolve(output);
-  if (!isAllowedOutput(SOURCE_ROOT, output)) throw new Error("Choose a fresh external or dist child directory");
+  output = await canonicalOutput(resolve(output));
+  if (!isAllowedOutput(await realpath(SOURCE_ROOT), output)) throw new Error("Choose a fresh external or dist child directory");
   const { version } = await validateInputs(SOURCE_ROOT);
   const files = await Promise.all(SOURCE_FILES.map(async name => [name, await safeRead(SOURCE_ROOT, name)]));
   await mkdir(output); // Never replace an existing source snapshot.

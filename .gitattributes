@@ -58,3 +58,20 @@
 /zmetrics-extension.test.js -text
 
 /icons/coingecko-wordmark-white.png -text
+
+/display-mode-ui.js -text
+/display-mode.css -text
+/display-modes.js -text
+/display-modes.test.js -text
+/docs/DUAL_DISPLAY_MODES.md -text
+/docs/DUAL_DISPLAY_QA.md -text
+/docs/RELEASE_1.5.3.md -text
+/docs/PRICE_COLUMNS.md -text
+/docs/SPARKLINES.md -text
+/price-columns.js -text
+/price-columns-ui.js -text
+/price-columns.test.js -text
+/sparkline.js -text
+/sparkline.test.js -text
+/scripts/columns-browser-qa.js -text
+/scripts/sparkline-browser-qa.js -text

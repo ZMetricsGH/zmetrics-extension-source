@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.3 — combined local candidate (unpublished)
+
+- Shared floating-window and native Side Panel modes with dock/undock controls.
+- Real seven-day USD price sparklines through the existing market-data request.
+- Synced visibility/order for five price metrics, including trading volume in
+  the selected currency; horizontal scrolling keeps Asset fixed on narrow views.
+- Combined build preserves Radar, Favorite Price, alerts and hidden-view polling
+  guards. Narrow panels preserve the configured horizontal column order.
+- Known limit: a shortcut during cold preference hydration can open Floating
+  instead of the preferred panel. This is a review candidate, not Store approval.
+
 ## 1.5.1 - release candidate (unpublished)
 
 - Local price alerts with fixed USD/EUR, both crossing directions, up to ten

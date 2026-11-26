@@ -3,9 +3,9 @@
 ## Supported versions
 
 The latest official stable release is the supported security baseline. This tree
-prepares the unpublished 1.5.0 candidate. Published 1.4.8 remains the historical
-Store baseline until 1.5.0 is approved and delivered. Check the Store listing
-and release notes; older versions may require updating rather than a backport.
+prepares the combined 1.5.3 testing candidate. Public source 1.5.1 remains a
+separate snapshot. Check the Store listing and release notes to confirm the
+delivered version; older versions may require updating rather than a backport.
 
 ## Report privately
 

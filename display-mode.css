@@ -1,0 +1,18 @@
+/* Surface chrome is independent of price columns, sparklines and market logic. */
+#display-mode-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; padding: 0; border-radius: 50%;
+  border: 1px solid #23283a; background: #151a29; color: var(--text-primary); cursor: pointer;
+}
+#display-mode-btn:hover { background: #1e2436; border-color: var(--accent); }
+#display-mode-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#display-mode-btn:disabled { opacity: .5; cursor: wait; }
+#display-mode-status { margin: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+#display-mode-status:not(:empty) { margin: 8px 0; }
+html[data-zmetrics-surface="side_panel"] body { min-height: 100vh; padding: 10px 8px; }
+html[data-zmetrics-surface="side_panel"] .app { width: 100%; max-width: 640px; container-type: inline-size; }
+/* Keep the configured horizontal table and its sticky Asset/scroll behavior. */
+@container (max-width: 330px) {
+  html[data-zmetrics-surface="side_panel"] .radar-metric { white-space: normal; }
+  html[data-zmetrics-surface="side_panel"] .settings-panel { padding: 10px; }
+}

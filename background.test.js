@@ -20,13 +20,14 @@ function makeStorage() {
 }
 
 function eventSlot() {
-  let handler = null;
+  const handlers = [];
   return {
-    addListener(next) {
-      handler = next;
-    },
+    addListener(next) { handlers.push(next); },
+    clear() { handlers.length = 0; },
     async dispatch(...args) {
-      return handler?.(...args);
+      let result;
+      for (const handler of handlers) { const value = await handler(...args); if (value !== undefined) result = value; }
+      return result;
     }
   };
 }
@@ -59,15 +60,19 @@ test("background worker", async (t) => {
       id: "test-extension", onMessage: events.message,
       getManifest: () => ({ action: { default_title: "ZMetrics" } }),
       getURL: path => `chrome-extension://test-extension/${path}`,
+      async getContexts() { return createdWindows.filter(w => !removedWindows.includes(w.id)).map(w => ({ windowId: w.id, documentUrl: `chrome-extension://test-extension/${w.url}` })); },
       onStartup: eventSlot(), onInstalled: eventSlot(),
       sendMessage(message, callback) { broadcasts.push(message); callback?.(); }
     },
     commands: { onCommand: events.command },
     windows: {
+      async getLastFocused() { return { id: 1 }; },
       onRemoved: events.removed,
+      async getAll() { return createdWindows.filter(w => !removedWindows.includes(w.id)).map(w => ({ ...w, tabs: [{ url: `chrome-extension://test-extension/${w.url}` }] })); },
+      async update(id) { return { id }; },
       async get(windowId) {
         if (removedWindows.includes(windowId)) throw new Error("window_closed");
-        return { id: windowId, type: "popup" };
+        return { id: windowId, type: "popup", tabs: [{ url: "chrome-extension://test-extension/window.html" }] };
       },
       async create(options) {
         const created = { id: nextWindowId++, ...options };
@@ -102,7 +107,8 @@ test("background worker", async (t) => {
       events.command.dispatch("open_window_popup")
     ]);
     assert.equal(createdWindows.length, 2);
-    assert.deepEqual(removedWindows, [42, 43]);
+    assert.deepEqual(removedWindows, [42]);
+    await events.command.dispatch("open_window_popup");
   });
 
   await t.test("worker validates requests, shares market fetches and broadcasts successful snapshots", async () => {
@@ -152,6 +158,12 @@ test("background worker", async (t) => {
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(new URL(requests.at(-1)).searchParams.get("ids").split(","), ["bitcoin", "ethereum", "solana"]);
     assert.equal(storage.values.local.zmetrics_price_alerts_v1.alerts[0].baseline.price, 9);
+    const beforeColumns = requests.length;
+    const beforeState = structuredClone(storage.values.local.zmetrics_price_alerts_v1);
+    await storage.onChanged.dispatch({ priceColumns: { newValue: { version: 1, visible: ["price"] } } }, "sync");
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(requests.length, beforeColumns, "column changes never wake market polling");
+    assert.deepEqual(storage.values.local.zmetrics_price_alerts_v1, beforeState);
     price = 10; await new Promise(resolve => setTimeout(resolve, 5));
     await send({ type: "zmetrics:get-markets", currency: "usd", ids: ["bitcoin"], force: true });
     await new Promise(resolve => setImmediate(resolve));
@@ -173,6 +185,7 @@ test("background worker", async (t) => {
     await send(query);
     assert.ok(storage.values.local.zmetrics_market_retry_until_v1 > Date.now());
     const count = requests.length;
+    Object.values(events).forEach(event => event.clear());
     await import("./background.js?worker-restart");
     await send({ ...query, currency: "eur" });
     assert.equal(requests.length, count);
@@ -183,6 +196,7 @@ test("background worker", async (t) => {
     storage.values.local.zmetrics_price_alerts_v1 = { version: 99, alerts: [] };
     delete storage.values.local.zmetrics_market_retry_until_v1;
     fetchMode = async () => ({ ok: true, json: async () => [{ id: "bitcoin", current_price: 9, last_updated: new Date().toISOString() }] });
+    Object.values(events).forEach(event => event.clear());
     await import("./background.js?corrupt-alerts");
     const count = requests.length;
     const query = { type: "zmetrics:get-markets", currency: "usd", ids: ["bitcoin"], force: true };

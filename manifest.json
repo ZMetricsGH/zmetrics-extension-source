@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ZMetrics – Crypto Price Tracker",
-  "version": "1.5.1",
+  "version": "1.5.3",
   "description": "Minimal crypto price tracker in a compact popup and floating window.",
   "action": {
     "default_popup": "popup.html",
@@ -14,7 +14,8 @@
   "permissions": [
     "storage",
     "alarms",
-    "notifications"
+    "notifications",
+    "sidePanel"
   ],
   "host_permissions": [
     "https://api.coingecko.com/*"
@@ -34,8 +35,11 @@
         "default": "Ctrl+Shift+Z",
         "mac": "Command+Shift+Z"
       },
-      "description": "Toggle the ZMetrics floating window"
+      "description": "Toggle the preferred ZMetrics display"
     }
   },
-  "minimum_chrome_version": "120"
+  "minimum_chrome_version": "120",
+  "side_panel": {
+    "default_path": "window.html"
+  }
 }

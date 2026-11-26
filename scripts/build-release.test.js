@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, rm, cp, mkdir, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve, relative, win32 } from "node:path";
+import { pathToFileURL } from "node:url";
+import { spawnSync } from "node:child_process";
 import { buildRelease, packageRelease, validateRelease, safeRead, isAllowedOutput, SOURCE_ROOT, RELEASE_FILES } from "./build-release.js";
 import { SOURCE_FILES } from "./release-files.js";
 import { readZip } from "./zip.js";
@@ -48,12 +50,34 @@ test("junction roots are canonicalized without allowing linked files or unsafe o
 });
 test("public build copies the entire approved payload without transformations or private inputs", async t => {
   const dir = await temporary(t), result = await buildRelease({ output: join(dir, "extension") });
-  assert.equal(result.version, "1.5.1"); assert.equal(result.files.length, 26);
+  assert.equal(result.version, "1.5.3"); assert.equal(result.files.length, 32);
   for (const file of RELEASE_FILES) assert.deepEqual(await readFile(join(result.directory, file)), await readFile(join(SOURCE_ROOT, file)));
   await assert.rejects(buildRelease({ output: result.directory }));
   await assert.rejects(buildRelease({ output: SOURCE_ROOT }));
   await assert.rejects(buildRelease({ output: join(SOURCE_ROOT, "docs", "unsafe-build") }));
 });
+test("source exports reject output aliases into protected source directories", async t => {
+  const dir = await temporary(t), root = await sourceCopy(dir), alias = join(dir, "export-alias");
+  await symlink(join(root, "docs"), alias, "junction");
+  const { exportSource } = await import(pathToFileURL(join(root, "scripts/export-source.js")));
+  await assert.rejects(exportSource(join(alias, "nested-export")), /fresh external/);
+  const valid = await exportSource(join(dir, "source-export"));
+  assert.equal(valid.version, "1.5.3");
+});
+
+test("verification rejects path-bearing release versions before opening their ZIP", async t => {
+  const dir = await temporary(t), root = await sourceCopy(dir);
+  const artifacts = join(dir, "untrusted-metadata"); await mkdir(artifacts);
+  const version = "../outside";
+  await writeFile(join(artifacts, "release.json"), JSON.stringify({
+    version, zip: `zmetrics-${version}-chrome-web-store.zip`, storeStatus: "unpublished-candidate"
+  }));
+  const result = spawnSync(process.execPath, [join(root, "scripts/verify-release.js"), artifacts], { encoding: "utf8" });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Unexpected release version/);
+  assert.doesNotMatch(result.stderr, /ENOENT/);
+});
+
 test("package validation rejects broader privileges, remote code policy changes and extra files", async t => {
   const dir = await temporary(t), result = await buildRelease({ output: join(dir, "extension") });
   const path = join(result.directory, "manifest.json"), bytes = await readFile(path), base = JSON.parse(bytes);
