@@ -275,7 +275,10 @@ test("real popup and floating-window module synchronizes prices, currency and pr
     assert.equal(table(popup), table(floating));
     const minimal = { version: 1, order: ["volume24h", "price", "history7d", "marketCap", "change24h"], visible: ["price", "volume24h"] };
     chrome.storage.sync.set({ priceColumns: minimal }); await flush();
-    for (const document of [popup, floating]) {
+    // The real side panel loads window.html and this same popup module.
+    const sidePanel = makeDocument(); globalThis.document = sidePanel;
+    await import("./popup.js?columns-side-panel"); sidePanel.ready(); await flush();
+    for (const document of [popup, floating, sidePanel]) {
       assert.doesNotMatch(table(document), /price-sparkline|cell-marketcap|cell-change/);
       assert.ok(table(document).indexOf("cell-asset") < table(document).indexOf("cell-volume"));
       assert.ok(table(document).indexOf("cell-volume") < table(document).indexOf("cell-price"));
@@ -283,12 +286,14 @@ test("real popup and floating-window module synchronizes prices, currency and pr
     const reopened = makeDocument(); globalThis.document = reopened;
     await import("./popup.js?columns-reopened"); reopened.ready(); await flush();
     assert.equal(table(reopened), table(popup));
+    assert.equal(table(sidePanel), table(reopened));
     chrome.storage.sync.set({ priceColumns: { version: 1, order: [], visible: [] } }); await flush();
     assert.match(table(popup), /cell-asset/);
     assert.doesNotMatch(table(popup), /cell-price|cell-history|cell-volume/);
     chrome.storage.sync.set({ priceColumns: { version: 999 } }); await flush();
     assert.match(table(popup), /price-sparkline/);
     assert.doesNotMatch(table(popup), /cell-volume/);
+    for (const document of [floating, sidePanel, reopened]) assert.equal(table(document), table(popup));
     assert.equal(marketRequests, before);
   });
 

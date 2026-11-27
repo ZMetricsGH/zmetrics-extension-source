@@ -92,6 +92,11 @@ push or merge into main is performed.
 
 The owner explicitly authorized publishing this extension-only snapshot on
 `codex/release-1.5.3` for review before Store release. This supersedes earlier
-source-publication holds for this branch. Public main remains on 1.5.1. The 32
-production files match the November 26 testing ZIP byte for byte, SHA-256
+source-publication holds for this branch. Public main remains on 1.5.1. The initial
+November 26 snapshot's 32 production files matched that day's testing ZIP byte for byte, SHA-256
 `eb03f63fd718895dca70191075ea1645775102ad3d335126ede48b76a877a329`. Private repository history and local artifacts are excluded.
+
+The November 27 source update adds full-row column dragging, removes ordering
+buttons and preserves visibility, Sync ordering and reset. It passes 189 tests,
+source validation and browser checks described in PRICE_COLUMNS.md. This update
+changes the source beyond the November 26 testing package.

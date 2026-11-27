@@ -9,11 +9,42 @@ release ZIPs, public source and production version 1.5.1 are preserved.
 ## UX and persistence
 
 One subtle Columns button in the prices view opens a native nonmodal popover.
-It contains the five metrics, visibility checkboxes, drag handles, accessible
-left/right ordering buttons and Reset to default. Escape and outside click use
+It contains the five metrics, visibility checkboxes, drag handles and Reset to
+default. The grip is the only reorder activator. Escape and outside click use
 Chrome's native light dismissal. Choices save automatically through Chrome Sync
 under a single versioned `priceColumns` key; other preference fields are untouched.
 The list is vertical; its order maps directly to horizontal table columns.
+
+### Full-row dragging, 27 November 2026
+
+The old implementation made the grip itself HTML-draggable, so Chrome's default
+drag preview contained only that element. Pointer Events now lift the original
+row, including its checkbox and label, into a fixed position inside the popover.
+A same-sized placeholder marks the destination, neighboring rows animate into
+place, and the row settles after release. No drag library or dependency is added.
+
+Only the grip accepts drag gestures. It has a 30 by 32px hit target, pointer
+capture and touch-action suppression. Mouse and trackpad use mouse pointer
+events, and touch uses the same controller. A small movement threshold avoids
+accidental lifting. The list automatically scrolls near its edges. Keyboard
+users can pick up the focused grip with Space or Enter, move the placeholder
+with arrow keys, and drop with Space or Enter. Escape cancels. Reduced-motion
+preferences suppress settling and neighbor animations.
+
+Drops save immediately through the existing Sync path. Cancellation, panel
+closure and external column updates clean up the temporary drag state without
+writing an order. Failed saves restore the previous configuration.
+
+The updated controller and shared-view tests cover full-row movement,
+insertion positions, visibility independence, cancellation, save rollback,
+external updates, reopening and reset. The browser fixture additionally checks
+real mouse input, CDP-emulated touch, automatic scrolling in a constrained list,
+table headers and cells, and synchronization with a real floating popup window.
+Native Chrome side-panel dragging was also checked through its CDP target.
+Order and visibility survived a full restart of the isolated Chromium 148 profile.
+The final automated suite passes 189 tests; source validation and diff checks pass.
+Browser checks use deterministic market fixtures. Physical touchscreen and
+trackpad hardware were not exercised.
 
 Asset is always first and sticky while scrolling. Default remains Asset, Market
 Cap, Price, 24h %, 7d Graph, with Volume hidden. Every subset and order is valid,
