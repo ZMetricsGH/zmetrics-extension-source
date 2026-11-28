@@ -5,6 +5,7 @@ column dragging. This package has not been submitted to Chrome Web Store.
 
 ## Changes
 
+- Extension name updated November 28, 2026 to Crypto Price Tracker – ZMetrics.
 - Refresh is the first header action in every extension surface.
 - The header bell closes alerts when they are visible, and opens them from a
   closed panel or another Options tab.

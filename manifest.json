@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "ZMetrics – Crypto Price Tracker",
+  "name": "Crypto Price Tracker – ZMetrics",
   "version": "1.5.4",
   "description": "Minimal crypto price tracker in a compact popup and floating window.",
   "action": {
     "default_popup": "popup.html",
-    "default_title": "ZMetrics – Crypto Price Tracker"
+    "default_title": "Crypto Price Tracker – ZMetrics"
   },
   "background": {
     "service_worker": "background.js",

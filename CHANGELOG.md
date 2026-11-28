@@ -2,6 +2,7 @@
 
 ## 1.5.4 — release candidate (unpublished)
 
+- Extension name: Crypto Price Tracker – ZMetrics.
 - Refresh is the leftmost header action in the popup, floating window and side panel.
 - Clicking the alert bell again closes the visible alerts panel.
 - Coin search updates while typing from the first character, with a 250 ms
