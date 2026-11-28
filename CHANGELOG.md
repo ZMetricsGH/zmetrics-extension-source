@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.4 — release candidate (unpublished)
+
+- Refresh is the leftmost header action in the popup, floating window and side panel.
+- Clicking the alert bell again closes the visible alerts panel.
+- Coin search updates while typing from the first character, with a 250 ms
+  debounce, immediate Enter/Search submission and protection against stale results.
+- Asset symbols link to CoinMarketCap in a new tab, including provider slug
+  aliases for XRP, BNB, Avalanche and Toncoin.
+- Retains the combined 1.5.3 features and full-row column dragging.
+
 ## 1.5.3 — combined local candidate (unpublished)
 
 - Shared floating-window and native Side Panel modes with dock/undock controls.

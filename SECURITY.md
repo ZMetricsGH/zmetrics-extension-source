@@ -3,7 +3,7 @@
 ## Supported versions
 
 The latest official stable release is the supported security baseline. This tree
-prepares the combined 1.5.3 testing candidate. Public source 1.5.1 remains a
+prepares the 1.5.4 release candidate. Public source 1.5.1 remains a
 separate snapshot. Check the Store listing and release notes to confirm the
 delivered version; older versions may require updating rather than a backport.
 

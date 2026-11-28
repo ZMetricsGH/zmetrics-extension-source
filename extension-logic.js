@@ -5,6 +5,19 @@ export const BASE_COINS = [
   { id: "solana", symbol: "SOL", icon: "https://assets.coingecko.com/coins/images/4128/small/solana.png" }
 ];
 
+// CoinGecko IDs that differ from CoinMarketCap's currency slugs.
+const COINMARKETCAP_SLUGS = new Map([
+  ["ripple", "xrp"],
+  ["binancecoin", "bnb"],
+  ["avalanche-2", "avalanche"],
+  ["the-open-network", "toncoin"]
+]);
+
+export function coinMarketCapUrl(coinId) {
+  const slug = COINMARKETCAP_SLUGS.get(coinId) || coinId;
+  return `https://coinmarketcap.com/currencies/${encodeURIComponent(slug)}/`;
+}
+
 export function getAllCoins(baseCoins, customCoins, deletedBaseIds, coinOrder) {
   const visible = baseCoins.filter((coin) => !deletedBaseIds.includes(coin.id));
   const current = visible.concat(customCoins);

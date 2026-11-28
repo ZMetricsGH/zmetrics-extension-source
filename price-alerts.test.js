@@ -2,6 +2,61 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createPriceAlerts, parseAlertTarget, alertPrice, crossedTarget, ALERTS_KEY, ALERTS_SESSION_KEY, ALERTS_ALARM } from "./price-alerts.js";
 import { createMarketDataService, normalizeMarkets } from "./market-data.js";
+import { createPriceAlertsUI } from "./price-alerts-ui.js";
+
+test("alerts button closes visible alerts and opens them from a closed panel or another options tab", async () => {
+  const elements = new Map();
+  function element() {
+    const classes = new Set(), listeners = new Map();
+    return {
+      value: "", textContent: "",
+      classList: {
+        contains: name => classes.has(name),
+        add: name => classes.add(name), remove: name => classes.delete(name),
+        toggle(name, force) { if (force) classes.add(name); else classes.delete(name); }
+      },
+      addEventListener: (event, listener) => listeners.set(event, listener),
+      click() { listeners.get("click")?.(); },
+      setAttribute() {}, replaceChildren() {}
+    };
+  }
+  const byId = id => {
+    if (!elements.has(id)) elements.set(id, element());
+    return elements.get(id);
+  };
+  const panel = byId("settings-panel"), alerts = byId("alerts-panel");
+  panel.classList.add("hidden");
+  alerts.classList.add("hidden");
+  let requests = 0;
+  const ui = createPriceAlertsUI({
+    document: { getElementById: byId, createElement: element },
+    chrome: {
+      runtime: { sendMessage(message, done) {
+        requests++;
+        done({ data: { assets: [], alerts: [], permission: "granted" } });
+      } },
+      storage: { onChanged: { addListener() {} } }
+    },
+    openOptions: () => panel.classList.remove("hidden"),
+    closeOptions: () => panel.classList.add("hidden")
+  });
+  const click = () => byId("alerts-btn").click();
+  const visible = () => !panel.classList.contains("hidden") && !alerts.classList.contains("hidden");
+  click();
+  assert.equal(visible(), true);
+  click();
+  assert.equal(visible(), false);
+  assert.equal(requests, 1, "closing alerts must not refresh them");
+  click();
+  assert.equal(visible(), true, "reopens when the parent panel was hidden");
+  ui.selectTab(false);
+  click();
+  assert.equal(visible(), true, "switches to alerts instead of closing another options tab");
+  panel.classList.add("hidden");
+  click();
+  assert.equal(visible(), true, "reopens after closing options through another control");
+  await new Promise(resolve => setImmediate(resolve));
+});
 
 function harness(existing = {}) {
   let clock = 1000000, counter = 0, accepted = true, allowed = "granted", failWrite = false, failRead = false, failNotify = false;

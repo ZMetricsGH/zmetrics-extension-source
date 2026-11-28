@@ -1,9 +1,13 @@
-# ZMetrics v1.5.1 privacy
+# ZMetrics v1.5.4 privacy
 
 The complete version-specific explanation is bundled as `privacy.html` in the
 extension package. CoinGecko receives market asset IDs, currency and parameters,
-including a hidden BTC benchmark; search text goes to CoinGecko search. Coin images
+including a hidden BTC benchmark; search text goes to CoinGecko search as you
+type, after a brief pause, or immediately on Enter/Search. Coin images
 may load from CoinGecko hosts. Providers receive normal request metadata.
+Clicking an asset symbol opens its CoinMarketCap currency link in a new tab;
+CoinMarketCap receives that visit only when activated. These links suppress the
+referrer and do not add a market-data provider or new host permission.
 Chrome Sync can synchronize watchlist/currency/custom-asset/favorite preferences.
 Local storage retains Radar viewed-state and the accepted public terms version;
 it also retains Price Alert definitions (asset, target, fixed quote currency,

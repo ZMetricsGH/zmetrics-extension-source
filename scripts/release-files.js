@@ -90,6 +90,7 @@ export const SOURCE_FILES = Object.freeze([
   "docs/RELEASE_1.5.0.md",
   "docs/RELEASE_1.5.1.md",
   "docs/RELEASE_1.5.3.md",
+  "docs/RELEASE_1.5.4.md",
   "docs/RELEASING.md",
   "docs/SPARKLINES.md",
   "extension-logic.js",

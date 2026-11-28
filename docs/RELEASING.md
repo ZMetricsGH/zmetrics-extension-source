@@ -1,9 +1,9 @@
 # Release procedure
 
-Current candidate: **1.5.1**. Follow `RELEASE_1.5.1.md` for its feature scope,
-permissions, privacy reconciliation, verification and publication status. The
+Current candidate: **1.5.4**. Follow `RELEASE_1.5.4.md` for its feature scope,
+package paths, verification and publication status. The
 procedure below is retained as historical 1.5.0 evidence, not a statement that
-1.5.1 is approved or that its new notifications permission was tested in 1.5.0.
+1.5.4 is approved or that its permissions were tested in 1.5.0.
 
 ## Historical 1.5.0 procedure
 

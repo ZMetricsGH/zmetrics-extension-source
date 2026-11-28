@@ -50,7 +50,7 @@ test("junction roots are canonicalized without allowing linked files or unsafe o
 });
 test("public build copies the entire approved payload without transformations or private inputs", async t => {
   const dir = await temporary(t), result = await buildRelease({ output: join(dir, "extension") });
-  assert.equal(result.version, "1.5.3"); assert.equal(result.files.length, 32);
+  assert.equal(result.version, "1.5.4"); assert.equal(result.files.length, 32);
   for (const file of RELEASE_FILES) assert.deepEqual(await readFile(join(result.directory, file)), await readFile(join(SOURCE_ROOT, file)));
   await assert.rejects(buildRelease({ output: result.directory }));
   await assert.rejects(buildRelease({ output: SOURCE_ROOT }));
@@ -62,7 +62,7 @@ test("source exports reject output aliases into protected source directories", a
   const { exportSource } = await import(pathToFileURL(join(root, "scripts/export-source.js")));
   await assert.rejects(exportSource(join(alias, "nested-export")), /fresh external/);
   const valid = await exportSource(join(dir, "source-export"));
-  assert.equal(valid.version, "1.5.3");
+  assert.equal(valid.version, "1.5.4");
 });
 
 test("verification rejects path-bearing release versions before opening their ZIP", async t => {

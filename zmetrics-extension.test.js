@@ -1,6 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BASE_COINS, getAllCoins, getActiveCoins, escapeMarkup, formatPrice, formatMarketCap, formatChange } from "./extension-logic.js";
+import { BASE_COINS, getAllCoins, getActiveCoins, escapeMarkup, coinMarketCapUrl, formatPrice, formatMarketCap, formatChange } from "./extension-logic.js";
+
+test("CoinMarketCap currency links handle provider aliases and keep external IDs inside one path segment", () => {
+  for (const [id, slug] of [["bitcoin", "bitcoin"], ["ethereum", "ethereum"], ["ripple", "xrp"],
+    ["solana", "solana"], ["binancecoin", "bnb"], ["avalanche-2", "avalanche"],
+    ["the-open-network", "toncoin"], ["cardano", "cardano"]]) {
+    assert.equal(coinMarketCapUrl(id), `https://coinmarketcap.com/currencies/${slug}/`);
+  }
+  const url = new URL(coinMarketCapUrl('custom/coin?redirect="https://example.com"#fragment'));
+  assert.equal(url.origin, "https://coinmarketcap.com");
+  assert.equal(url.search, "");
+  assert.equal(url.hash, "");
+  assert.equal(url.pathname.split("/").length, 4);
+});
 
 test("getAllCoins removes deleted bases and preserves valid custom order", () => {
   const coins = getAllCoins(BASE_COINS, [{ id: "cardano", symbol: "ADA" }], ["ripple"], ["cardano", "bitcoin", "missing"]);

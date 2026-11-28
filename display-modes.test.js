@@ -143,9 +143,9 @@ test("warm side-panel shortcut opens before any asynchronous lookup and toggles 
   await h.service.command({ windowId: 1 }); assert.equal(h.open.size, 0);
 });
 
-test("1.5.3 integrates column controls and graphs without side-panel card reflow", async () => {
+test("1.5.4 retains column controls and graphs without side-panel card reflow", async () => {
   const manifest = JSON.parse(await readFile(new URL("./manifest.json", import.meta.url)));
-  assert.equal(manifest.version, "1.5.3");
+  assert.equal(manifest.version, "1.5.4");
   const panelCSS = await readFile(new URL("./display-mode.css", import.meta.url), "utf8");
   assert.doesNotMatch(panelCSS, /\.zm-row|\.zm-table-header|\.cell-(price|marketcap|history|volume|change)/);
   for (const file of ["popup.html", "window.html"]) {

@@ -219,6 +219,16 @@ test("real popup and floating-window module synchronizes prices, currency and pr
     assert.equal(floating.elements.get("radar").dataset.state, "quiet");
   });
 
+  await t.test("asset names link to CoinMarketCap in a new tab on both surfaces without fetching prices", () => {
+    const before = marketRequests;
+    for (const document of [popup, floating]) {
+      for (const slug of ["bitcoin", "ethereum", "xrp", "solana"]) {
+        assert.match(table(document), new RegExp(`<a class="coin-link" href="https://coinmarketcap\\.com/currencies/${slug}/" target="_blank" rel="noopener noreferrer"[^>]*><span class="coin-symbol">`));
+      }
+    }
+    assert.equal(marketRequests, before);
+  });
+
   await t.test("hidden retained views do not poll; reopening refreshes through the shared worker", async () => {
     popup.visibilityState = "hidden";
     const before = marketRPCs;
@@ -372,6 +382,7 @@ test("real popup and floating-window module synchronizes prices, currency and pr
     await flush();
     assert.equal(marketRequests, before + 1);
     assert.match(table(popup), /coin-symbol">NEW/);
+    assert.match(table(popup), /class="coin-link" href="https:\/\/coinmarketcap\.com\/currencies\/new-coin\/"/);
     assert.match(popup.elements.get("coins-list").children.at(-1).innerHTML, /price-sparkline up/);
     assert.equal(table(popup), table(floating));
     assert.equal(checkbox(floating, "new-coin").checked, true);
@@ -551,6 +562,67 @@ test("real popup and floating-window module synchronizes prices, currency and pr
     floating.elements.get("refresh-btn").click();
     await flush();
     assert.equal(popup.elements.get("radar").dataset.state, "observations");
+  });
+
+  await t.test("typing searches from one character, debounces edits and ignores obsolete responses on both surfaces", async () => {
+    const runSearchTimer = () => {
+      const pending = [...timers].filter(([, timer]) => timer.delay === 250);
+      assert.equal(pending.length, 1);
+      for (const [id, timer] of pending) { timers.delete(id); timer.callback(); }
+    };
+    const bitcoin = { id: "bitcoin", symbol: "BTC", name: "Bitcoin" };
+    const bnb = { id: "binancecoin", symbol: "BNB", name: "BNB" };
+    for (const document of [popup, floating]) {
+      const input = document.elements.get("search-input");
+      const results = document.elements.get("search-results");
+      const before = searches.length;
+      input.value = "b"; input.dispatch("input");
+      assert.equal(searches.length, before, "waits briefly before sending a request");
+      runSearchTimer();
+      assert.equal(new URL(searches.at(-1).url).searchParams.get("query"), "b");
+      searches.at(-1).resolve({ ok: true, json: async () => ({ coins: [bitcoin, bnb] }) });
+      await flush();
+      assert.equal(results.children.length, 2);
+
+      input.value = "bn"; input.dispatch("input");
+      input.value = "bnb"; input.dispatch("input");
+      input.value = "bn"; input.dispatch("input");
+      assert.equal(results.children.length, 0, "clears results that no longer match the input");
+      runSearchTimer();
+      assert.equal(searches.length, before + 2, "rapid edits send only the final query");
+      assert.equal(new URL(searches.at(-1).url).searchParams.get("query"), "bn");
+      const obsolete = searches.at(-1);
+      input.value = "bnb"; input.dispatch("input");
+      obsolete.resolve({ ok: true, json: async () => ({ coins: [bitcoin] }) });
+      await flush();
+      assert.equal(results.children.length, 0, "ignores old results during the debounce");
+      runSearchTimer();
+      const latest = searches.at(-1);
+      latest.resolve({ ok: true, json: async () => ({ coins: [bnb] }) });
+      await flush();
+      assert.equal(results.children.length, 1);
+      assert.equal(results.children[0].children[1].children[0].textContent, "BNB");
+
+      input.value = "b"; input.dispatch("input");
+      input.value = " "; input.dispatch("input");
+      assert.equal([...timers.values()].filter(timer => timer.delay === 250).length, 0);
+      assert.equal(results.innerHTML, "", "empty input clears results and cancels scheduled searches");
+    }
+  });
+
+  await t.test("Enter and Search submit immediately and cancel the scheduled live search", async () => {
+    const input = popup.elements.get("search-input");
+    for (const submit of [() => input.dispatch("keydown", { key: "Enter" }), () => popup.elements.get("search-btn").click()]) {
+      const before = searches.length;
+      input.value = "b"; input.dispatch("input");
+      submit();
+      assert.equal(searches.length, before + 1);
+      assert.equal([...timers.values()].filter(timer => timer.delay === 250).length, 0);
+      input.value = ""; input.dispatch("input");
+      searches.at(-1).resolve({ ok: true, json: async () => ({ coins: [{ id: "bitcoin", symbol: "BTC" }] }) });
+      await flush();
+      assert.equal(popup.elements.get("search-results").innerHTML, "", "late responses cannot repopulate an empty search");
+    }
   });
 
   await t.test("search empty-state treats entered markup as plain text", async () => {

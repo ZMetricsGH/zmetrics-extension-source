@@ -1,5 +1,5 @@
 import { readTerms, acceptTerms, TERMS_KEY, TERMS_VERSION } from "./usage-terms.js";
-import { BASE_COINS, getAllCoins as getAllCoinsLogic, getActiveCoins, escapeMarkup } from "./extension-logic.js";
+import { BASE_COINS, getAllCoins as getAllCoinsLogic, getActiveCoins, escapeMarkup, coinMarketCapUrl } from "./extension-logic.js";
 import { createMarketDataView, marketFreshness, MARKET_REQUEST, MARKET_UPDATED } from "./market-data.js";
 import { COLUMN_KEY, normalizeColumns, columnLayout, metricMarkup } from "./price-columns.js";
 import { createColumnsUI } from "./price-columns-ui.js";
@@ -74,6 +74,7 @@ let activePanelId  = null;
 let preferencesLoaded = false;
 let initialPreferenceChanges = {};
 let searchRevision = 0;
+let searchTimer = null;
 let radarLoading = false;
 let radarLoadRevision = 0;
 let radarExpiryTimer = null;
@@ -100,7 +101,11 @@ const radarSeen = createRadarSeenState({
   }
 });
 const marketView = createMarketDataView({ request: requestMarkets, onChange: renderTable });
-createPriceAlertsUI({ document, chrome, openOptions: () => setActivePanel("settings-panel") });
+createPriceAlertsUI({
+  document, chrome,
+  openOptions: () => setActivePanel("settings-panel"),
+  closeOptions: () => setActivePanel(null)
+});
 const columnsUI = createColumnsUI({ document, onChange: next => {
   const previous = priceColumns;
   applyPreferences({ [COLUMN_KEY]: next });
@@ -318,24 +323,37 @@ if (settingsClose && settingsPanel) {
 }
 
 // Search coins
+function requestCoinSearch(delay = 0) {
+  clearTimeout(searchTimer);
+  searchTimer = null;
+  // Invalidate pending responses as soon as the text changes, including during the debounce.
+  searchRevision++;
+  const query = searchInput.value.trim();
+  if (!query) {
+    searchResults.innerHTML = "";
+    return;
+  }
+  if (delay) {
+    searchResults.innerHTML = `<div class="search-info">Searching…</div>`;
+    searchTimer = setTimeout(() => {
+      searchTimer = null;
+      void searchCoins(query);
+    }, delay);
+  } else {
+    void searchCoins(query);
+  }
+}
+
 if (searchBtn) {
-  searchBtn.addEventListener("click", () => {
-    const q = searchInput.value.trim();
-    if (q.length < 2) {
-      searchRevision++;
-      searchResults.innerHTML =
-        `<div class="search-info">Type at least 2 characters.</div>`;
-      return;
-    }
-    searchCoins(q);
-  });
+  searchBtn.addEventListener("click", () => requestCoinSearch());
 }
 
 if (searchInput) {
+  searchInput.addEventListener("input", () => requestCoinSearch(250));
   searchInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      searchBtn.click();
+      requestCoinSearch();
     }
   });
 }
@@ -596,7 +614,7 @@ function renderTable() {
       <div class="cell-asset">
         <img class="coin-icon" src="${escapeMarkup(iconUrl)}" alt="${escapeMarkup(coin.symbol)}">
         <div class="coin-text">
-          <div class="coin-symbol">${escapeMarkup(coin.symbol)}${coin.id === favoriteCoinId ? '<span class="coin-favorite" role="img" aria-label="Favorite asset" title="Favorite asset">★</span>' : ""}</div>
+          <a class="coin-link" href="${escapeMarkup(coinMarketCapUrl(coin.id))}" target="_blank" rel="noopener noreferrer" title="Open ${escapeMarkup(coin.symbol)} on CoinMarketCap (new tab)"><span class="coin-symbol">${escapeMarkup(coin.symbol)}${coin.id === favoriteCoinId ? '<span class="coin-favorite" role="img" aria-label="Favorite asset" title="Favorite asset">★</span>' : ""}</span></a>
         </div>
       </div>
 

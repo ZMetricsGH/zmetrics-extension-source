@@ -1,6 +1,6 @@
 import { ALERTS_KEY, ALERTS_REQUEST, alertPrice, parseAlertTarget } from "./price-alerts.js";
 
-export function createPriceAlertsUI({ document, chrome, openOptions }) {
+export function createPriceAlertsUI({ document, chrome, openOptions, closeOptions }) {
   const root = document.getElementById("alerts-panel");
   if (!root) return null;
   const byId = id => document.getElementById(id);
@@ -89,7 +89,15 @@ export function createPriceAlertsUI({ document, chrome, openOptions }) {
   }
   byId("options-watchlist-tab").addEventListener("click", () => selectTab(false));
   byId("options-alerts-tab").addEventListener("click", () => selectTab(true));
-  byId("alerts-btn").addEventListener("click", () => { openOptions(); selectTab(true); });
+  byId("alerts-btn").addEventListener("click", () => {
+    const alertsOpen = !byId("settings-panel").classList.contains("hidden") && !root.classList.contains("hidden");
+    if (alertsOpen) {
+      closeOptions();
+      return;
+    }
+    openOptions();
+    selectTab(true);
+  });
   byId("alerts-retry").addEventListener("click", () => void refresh());
   cancel.addEventListener("click", reset);
   form.addEventListener("submit", event => {

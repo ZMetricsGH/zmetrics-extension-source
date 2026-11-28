@@ -51,7 +51,7 @@ export async function validateInputs(root) {
   for (const file of RELEASE_FILES) data.set(file, await safeRead(root, file));
   const manifest = JSON.parse(data.get("manifest.json").toString("utf8"));
   same(Object.keys(manifest).sort(), ["side_panel", "minimum_chrome_version", "manifest_version", "name", "version", "description", "action", "background", "permissions", "host_permissions", "content_security_policy", "icons", "commands"].sort(), "manifest fields");
-  if (manifest.version !== "1.5.3" || manifest.minimum_chrome_version !== "120" || manifest.manifest_version !== 3 || !/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(manifest.version)) fail("Invalid manifest version");
+  if (manifest.version !== "1.5.4" || manifest.minimum_chrome_version !== "120" || manifest.manifest_version !== 3 || !/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(manifest.version)) fail("Invalid manifest version");
   same(manifest.permissions, ["storage", "alarms", "notifications", "sidePanel"], "permissions");
   same(manifest.side_panel, { default_path: "window.html" }, "side panel");
   same(manifest.host_permissions, ["https://api.coingecko.com/*"], "host permissions");
@@ -134,7 +134,7 @@ export async function packageRelease({ root = SOURCE_ROOT, output = resolve(root
   for (const file of SOURCE_FILES) sourceHashes.push(`${sha256(await safeRead(await realpath(root), file))}  ${file}`);
   const sourceManifest = sourceHashes.join("\n") + "\n";
   const metadata = { version: result.version, zip: zipName, zipSha256: sha256(bytes), files: result.hashes,
-    sourceManifestSha256: sha256(Buffer.from(sourceManifest)), reference: "1.5.3 combined local candidate; not yet submitted or approved by Chrome Web Store", storeStatus: "unpublished-candidate" };
+    sourceManifestSha256: sha256(Buffer.from(sourceManifest)), reference: `${result.version} local release candidate; not yet submitted or approved by Chrome Web Store`, storeStatus: "unpublished-candidate" };
   await writeFile(zip, bytes, { flag: "wx" });
   await writeFile(resolve(directory, "FILES.sha256"), Object.entries(result.hashes).map(([name, hash]) => `${hash}  ${name}`).join("\n") + "\n", { flag: "wx" });
   await writeFile(resolve(directory, "SOURCE.sha256"), sourceManifest, { flag: "wx" });

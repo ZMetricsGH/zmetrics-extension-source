@@ -1,15 +1,15 @@
-# ZMetrics v1.5.3
+# ZMetrics v1.5.4
 
 ## Source review branch
 
-Branch: `codex/release-1.5.3`. This contains the combined testing version,
-including the November 26 fixes, for source review ahead of the official release.
+Local 1.5.4 release candidate prepared from `codex/release-1.5.3`, including
+the combined features and the November 27 interface changes.
 The public `main` branch remains on 1.5.1. For the current feature scope and
-validation limits, use [RELEASE_1.5.3.md](docs/RELEASE_1.5.3.md).
+validation limits, use [RELEASE_1.5.4.md](docs/RELEASE_1.5.4.md).
 
 ## Release candidate
 
-This is the unpublished combined 1.5.3 candidate, including floating/side-panel
+This is the unpublished 1.5.4 candidate, including floating/side-panel
 display modes, seven-day USD sparklines, configurable price columns and 24-hour
 trading volume, plus the existing favorite, Radar and device-local Price Alerts.
 Use Columns to select/reorder metrics and the display button to dock/undock.
@@ -19,7 +19,10 @@ and the remaining physical shortcut/platform checks.
 Use the header bell, or Options > Price alerts,
 to create up to ten active USD/EUR alerts. Checks run approximately every five
 minutes while Chrome runs and can miss brief between-check movements.
-See [the 1.5.3 release notes](docs/RELEASE_1.5.3.md) for included features and
+Refresh is the leftmost header action; the bell toggles the alerts panel. Coin
+search updates while typing from the first character. Asset symbols open their
+CoinMarketCap currency links in a new tab.
+See [the 1.5.4 release notes](docs/RELEASE_1.5.4.md) for included features and
 publication status, and [the alert notes](docs/PRICE_ALERTS.md) for behavior and
 earlier QA evidence. Store approval and public availability are not yet confirmed.
 
